@@ -1,10 +1,8 @@
 # Reproduction companion
 
-This archive is separate from the minimal arXiv source upload.
-The current manuscript is Extension/paper/workshop_draft.tex.
-Historical helper-module docstrings do not override its scoped claims.
+The [current manuscript](workshop_draft.tex) corresponds to the arXiv source.
 
-From the extracted archive root:
+Run the following commands from the repository root.
 
     python -m pip install -r Extension/requirements.txt
     python Extension/poc/run_submission_checks.py
@@ -32,7 +30,7 @@ It overwrites its JSON in this extraction; run it in a separate copy.
 It preserves legacy normal summaries and does not save per-seed selections;
 the fresh release verification reruns the logged-data experiment only.
 
-The last command regenerates results_learned_bc.json (80 fits, one fixed environment).
+`run_learned_bc.py` regenerates results_learned_bc.json (80 fits in one fixed environment).
 Recorded runtime: Python 3.12.14, NumPy 2.5.3, SciPy 1.18.1.
 Set OPENBLAS_NUM_THREADS=1 and OMP_NUM_THREADS=1 to match the recorded run.
 The science checks and numeric checks are consistency checks, not independent replication.

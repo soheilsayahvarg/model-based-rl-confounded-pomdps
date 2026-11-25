@@ -34,9 +34,10 @@ the largest-sample mean regret from $0.1814$ to $0.0363$ on a common
 augmented-set reference over 20 simulation seeds. The matched plug-in has mean
 regret $0.00002$ on that set. A blockwise null-space calculation explains a possible source
 of persistent penalties, but does not imply an impossibility of policy ranking.
-Transferring the fixed calibration to five new environments and disjoint
-trajectory seeds reduces largest-sample mean regret from $0.2607$ to $0.0396$;
-the corresponding plug-in mean is $0.0327$, so its near-zero regret in the
+Across five new environments with fixed calibration and disjoint trajectory
+seeds, adding the behaviour-cloned candidate reduces the largest-sample mean
+regret of pessimistic selection from $0.2607$ to $0.0396$. The corresponding
+plug-in mean is $0.0327$, so its near-zero regret in the
 original environment does not generalize.
 Reversing the reward action columns while retaining the logger reverses the
 direction of the candidate intervention in four of five environments.
@@ -73,28 +74,25 @@ not a claim of a novel general impossibility theorem.
 
 \paragraph{Relation to prior work.}
 Rank or completeness conditions support proxy identification~\cite{miao,tchetgen}
-and proximal off-policy evaluation~\cite{bennett}; observing proxies alone is
-insufficient. Hong et al.~\cite{hong} provide the model-based framework studied
-here, while cross-fitting~\cite{venkatesh} addresses bridge-estimation efficiency.
-Our incomplete construction tests a heuristic outside their guarantees.
-Regularization under nonidentification~\cite{babii} supplies geometric context,
-not a policy-ranking impossibility result.
+and proximal off-policy evaluation~\cite{bennett}. Regularization under
+nonidentification~\cite{babii} provides the geometric context.
 
-Distribution shift and coverage are established offline-RL concerns~\cite{levine,jin},
-as is comparison with behavior cloning~\cite{kumar}. Yang et al.~\cite{yang}
-distinguish policy evaluation from downstream selection and study ranking
-beyond means or lower-confidence scores. Kallus and Zhou~\cite{kalluszhou}
-optimize confounding-robust improvement relative to a baseline, with guarantees
-under their uncertainty assumptions. Adding a clone to our score-maximizing
-candidate pool does not implement such a baseline-relative guarantee.
-Our narrower contribution is a matched-fit candidate intervention, not a new
-general ranking theory, a comparison of all prior algorithms, or a claim that
-cloning is generally preferable.
+In confounded POMDPs, Venkatesh and Malikopoulos~\cite{venkatesh} compare
+cross-fitting with a single split in a first-step observation-transition
+recovery experiment. Wang et al.~\cite{wang} fit neural reward and dynamics
+bridges and use model rollouts for policy optimization. Kuang et
+al.~\cite{kuang} measure value-estimation error for prespecified policies with
+a distinct tabular estimator.
 
-Our study has three components: a matched-fit candidate intervention with
-retained per-seed records; a decision-level score-error calculation explaining
-why candidate addition has no unconditional improvement guarantee; and
-out-of-calibration sensitivity checks on new environments and rewards.
+Related offline-RL work studies distribution shift and coverage~\cite{levine,jin},
+comparisons with behaviour cloning~\cite{kumar}, and ranking under
+uncertainty~\cite{yang}. Kallus and Zhou~\cite{kalluszhou} optimize
+confounding-robust improvement relative to a baseline. Our experiment holds
+the fitted bridges and per-seed regret reference fixed and measures how
+adding a behaviour-cloned candidate from the logged data changes heuristic
+pessimistic selection. A score-error calculation characterizes when candidate
+addition can increase regret. We test sensitivity in new environments and
+under reward reversal.
 
 \section{Block geometry and policy comparisons}
 Freeze every bridge block except one. Its empirical regularized loss has
@@ -564,10 +562,11 @@ it supports transparent evaluation of selection sensitivity rather than
 medical efficacy or validation of sequential clinical deployment.
 
 \paragraph{Use of AI tools.}
+Anthropic Claude (Fable and Opus) assisted with research code development.
 OpenAI Codex assisted with code development, experiment execution, source
-checking, drafting and revision. Reported numbers are linked to retained
-outputs and reproducibility checks. The human authors remain responsible for
-verifying and approving the scientific content and submission.
+checking, and manuscript drafting and revision. Reported results are linked
+to retained outputs and reproducibility checks. The authors take
+responsibility for the manuscript's content.
 
 \begin{thebibliography}{99}
 \raggedright
@@ -608,6 +607,15 @@ When Should We Prefer Offline Reinforcement Learning over Behavioral Cloning?
 Cross-fitted Proximal Learning for Model-Based Reinforcement Learning.
 \emph{arXiv:2604.05185}, 2026.
 \url{https://arxiv.org/abs/2604.05185}.
+\bibitem{wang} H. Wang, L. Liu, J. Li, Z. Cao, Z. Xu, and J. Liu.
+Trust the Model When It Is Confounded: Model-Based Reinforcement Learning
+for Confounded POMDPs.
+\emph{OpenReview preprint, submitted to ICLR 2026}.
+\url{https://openreview.net/forum?id=UNnHm7Lm4T}.
+\bibitem{kuang} Q. Kuang, J. Wang, F. Zhou, and Z. Qi.
+Breaking the Order Barrier: Off-Policy Evaluation for Confounded POMDPs.
+\emph{Advances in Neural Information Processing Systems}, 38:55207--55254, 2025.
+\url{https://doi.org/10.52202/085713-1656}.
 \bibitem{yang} M. Yang, B. Dai, O. Nachum, G. Tucker, and D. Schuurmans.
 Offline Policy Selection under Uncertainty.
 \emph{AISTATS}, PMLR 151:4376--4396, 2022.
@@ -749,5 +757,6 @@ prepared for distribution with this preprint. Relative file paths are
 preserved. Download and extract the ancillary files together, then run the
 README commands.
 The historical oracle diagnostic is distinguished from the fully rerun
-logged-data experiment. No public artifact identifier has yet been assigned.
+logged-data experiment. The project repository is
+\href{https://github.com/soheilsayahvarg/model-based-rl-confounded-pomdps}{available on GitHub}.
 \end{document}

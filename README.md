@@ -7,10 +7,12 @@ Soheil Sayah Varg, Mahdi Shirinbayan, and Mahdi Ostadmohammadi
 [Background paper (Hong, Qi, and Xu, ICML 2024)](https://proceedings.mlr.press/v235/hong24d.html)
 
 This study examines how candidate construction affects a heuristic offline
-policy selector in confounded partially observable environments. Adding a
-behavior clone improves selection in the original synthetic design and under
-transferred calibration at the largest sample size. Reward reversal makes the
-same addition harmful in four of the five tested environments. A separate
+policy selector in confounded partially observable environments. At the
+largest sample size, adding a behavior-cloned candidate improves pessimistic
+selection in the original synthetic design. Across five new environments,
+adding the candidate with calibration held fixed reduces mean regret from
+0.2607 to 0.0396. Reward reversal makes the same addition harmful in four of
+the five tested environments. A separate
 single-decision illustration using public International Stroke Trial outcomes
 finds no resolved survival-value difference.
 

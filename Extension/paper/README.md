@@ -1,5 +1,9 @@
 # Extension paper — "When Proximal Pessimism Cannot Contract"
 
+The [current preprint source](workshop_draft.tex) and [reproduction instructions](REPRODUCE.md)
+describe the candidate-set sensitivity study. The build and claims below
+document the historical draft in `main.tex`.
+
 The theoretical result from `Extension/`, written up as a standalone paper. This
 is **not** a course deliverable: `Phase_1/` through `Phase_5/` are the graded
 submissions and stay frozen. `tools/make_bundles.py` only discovers `Phase_N`
