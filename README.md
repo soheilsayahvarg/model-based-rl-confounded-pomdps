@@ -1,6 +1,6 @@
 # Candidate-Set Sensitivity of Proximal Pessimistic Policy Selection
 
-Soheil Sayah Varg, Mahdi Shirinbayan, and Mahdi Ostadmohammadi
+Soheil Sayah Varg, Mahdi Shirinbayan, Mahdi Ostadmohammadi, and Amirhomayoon Sharifizade
 
 [Preprint source](Extension/paper/workshop_draft.tex) ·
 [Reproduction instructions](Extension/paper/REPRODUCE.md) ·
