@@ -28,6 +28,7 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, ".."))
 OUT_DIR = os.path.join(ROOT, "bundles")
+COURSEWORK = "archive/coursework/"
 
 SLUGS = {
     "Phase_1": "literature-review",
@@ -48,7 +49,8 @@ def git(*args):
 
 
 def discover_phases():
-    names = {p.split("/")[0] for p in git("ls-files")}
+    names = {p.removeprefix(COURSEWORK).split("/")[0]
+             for p in git("ls-files", "--", COURSEWORK)}
     return sorted(n for n in names if re.fullmatch(r"Phase_\d+", n))
 
 
@@ -90,14 +92,14 @@ def escapes_phase(phase, files):
                 if '".."' not in line and "'..'" not in line:
                     continue
                 # depth of the file below the phase root, e.g. src/envs/x.py -> 2
-                depth = len(rel.split("/")) - 2
+                depth = len(rel.removeprefix(COURSEWORK).split("/")) - 2
                 if line.count('".."') + line.count("'..'") > depth:
                     bad.append(f"{rel}:{i}: {line.strip()}")
     return bad
 
 
 def build(phase):
-    files = git("ls-files", phase)
+    files = git("ls-files", "--", COURSEWORK + phase)
     if not files:
         print(f"  {phase}: no tracked files, skipped")
         return None
@@ -108,7 +110,7 @@ def build(phase):
 
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
         for rel in files:
-            z.write(os.path.join(ROOT, rel), arcname=rel)
+            z.write(os.path.join(ROOT, rel), arcname=rel.removeprefix(COURSEWORK))
 
     size_mb = os.path.getsize(zip_path) / 1e6
     print(f"  {phase:<9} {len(files):>3} files  {size_mb:>6.2f} MB  "

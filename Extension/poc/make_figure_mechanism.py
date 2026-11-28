@@ -28,7 +28,7 @@ FIGURE 2 (separability.pdf), two panels:
 Colours are the same validated categorical slots as make_figure.py. Line style
 and marker vary with colour so both figures survive greyscale printing.
 
-Writes paper/figures/mechanism.pdf and paper/figures/separability.pdf.
+Writes mechanism.pdf and separability.pdf under archive/manuscript/figures.
 """
 
 import json
@@ -41,7 +41,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 EXP = os.path.normpath(os.path.join(HERE, "..", "experiments"))
-OUT = os.path.normpath(os.path.join(HERE, "..", "paper", "figures"))
+OUT = os.path.normpath(os.path.join(HERE, "..", "..", "archive", "manuscript", "figures"))
 
 C = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100"]
 INK = "#0b0b0b"

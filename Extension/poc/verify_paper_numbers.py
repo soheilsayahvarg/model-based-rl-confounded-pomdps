@@ -1,4 +1,4 @@
-"""verify_paper_numbers.py -- trace every number in paper/main.tex back to a JSON.
+"""Trace numbers in the earlier manuscript under archive/manuscript.
 
 The paper quotes figures produced across many runs and many months. A number that
 was correct when written can drift out of agreement with its source when the
@@ -49,7 +49,7 @@ def check(label, paper, actual, tol=None, rel=0.02):
 
 def main():
     print("=" * 96)
-    print("Tracing paper/main.tex figures back to experiments/*.json")
+    print("Tracing archive/manuscript/main.tex figures back to experiments/*.json")
     print("=" * 96)
 
     # --- Table 1 and the sharpness claim (completeness) --------------------

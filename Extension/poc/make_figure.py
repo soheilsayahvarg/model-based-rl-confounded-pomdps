@@ -16,7 +16,7 @@ contrast WARN on slots 3-4 relieved by direct legends plus the numeric table kep
 in the appendix). Line style and marker vary with colour so the figure survives
 greyscale printing.
 
-Writes paper/figures/dilution.pdf.
+Writes archive/manuscript/figures/dilution.pdf.
 """
 
 import json
@@ -29,7 +29,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 EXP = os.path.normpath(os.path.join(HERE, "..", "experiments"))
-OUT = os.path.normpath(os.path.join(HERE, "..", "paper", "figures"))
+OUT = os.path.normpath(os.path.join(HERE, "..", "..", "archive", "manuscript", "figures"))
 
 # validated categorical slots 1-4 (light mode)
 C = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100"]

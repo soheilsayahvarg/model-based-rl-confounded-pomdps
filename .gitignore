@@ -1,7 +1,7 @@
 # Third-party dependency: the gumbel-max-scm clinical simulator clone (~133 MB).
 # Not our code. See README for the upstream repository and setup instructions.
-Phase_2/external/
-Phase_3/external/
+archive/coursework/Phase_2/external/
+archive/coursework/Phase_3/external/
 external/
 
 # Published papers by other authors — referenced in the README, not redistributed here.
@@ -14,7 +14,7 @@ project-overview.pdf
 # derived from the tracked sources, so committing them would duplicate the repo)
 bundles/
 *.zip
-Phase_2/DRL_Spring_2026___Project___G18/
+archive/coursework/Phase_2/DRL_Spring_2026___Project___G18/
 
 # LaTeX build byproducts
 *.aux

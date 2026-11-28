@@ -3,24 +3,44 @@
 Soheil Sayah Varg, Mahdi Shirinbayan, Mahdi Ostadmohammadi, and Amirhomayoon Sharifizade
 
 [Preprint source](Extension/paper/workshop_draft.tex) ·
-[Reproduction instructions](Extension/paper/REPRODUCE.md) ·
-[Background paper (Hong, Qi, and Xu, ICML 2024)](https://proceedings.mlr.press/v235/hong24d.html)
+[Build the paper](Extension/paper/README.md) ·
+[Verify and reproduce the experiments](Extension/paper/REPRODUCE.md)
 
 This study examines how candidate construction affects a heuristic offline
 policy selector in confounded partially observable environments. At the
 largest sample size, adding a behavior-cloned candidate improves pessimistic
 selection in the original synthetic design. Across five new environments,
 adding the candidate with calibration held fixed reduces mean regret from
-0.2607 to 0.0396. Reward reversal makes the same addition harmful in four of
-the five tested environments. A separate
-single-decision illustration using public International Stroke Trial outcomes
-finds no resolved survival-value difference.
+0.2607 to 0.0396. Under reward reversal, candidate addition increases mean
+regret in four of the five tested environments. A single-decision
+illustration using public International Stroke Trial outcomes finds no
+resolved survival-value difference.
 
-The findings concern a specific implementation with an incomplete instrument,
-heuristic calibration, and an unrestricted bridge class. The manuscript
-details these conditions and the scope of its conclusions. The reproduction
-package includes code and per-fit results. It downloads the public IST source
-separately from its original repository.
+The study examines a heuristic selector with an incomplete instrument and
+an unrestricted bridge class. Its bridge estimator follows the
+[framework of Hong, Qi, and Xu (ICML 2024)](https://proceedings.mlr.press/v235/hong24d.html).
 
-The `Phase_*` directories preserve the earlier course project. Use the
-preprint above for the current scientific claims and results.
+## Quick start
+
+From the repository root, run these commands with Python 3.10 or later.
+
+```sh
+python -m pip install -r Extension/requirements.txt
+python tools/check_artifact.py
+```
+
+The checks cover scientific invariants and the reported synthetic results
+using committed artifacts. The [reproduction guide](Extension/paper/REPRODUCE.md)
+links each table to its data and script and gives the commands for the optional
+IST check and fresh experiment runs.
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| [`Extension/paper/`](Extension/paper/) | Current LaTeX manuscript, build instructions, and reproduction guide |
+| [`Extension/src/`](Extension/src/) | Environments, estimators, and pessimistic optimization |
+| [`Extension/poc/`](Extension/poc/) | Experiment drivers and verification scripts |
+| [`Extension/experiments/`](Extension/experiments/) | Recorded experiment outputs, including per-fit results |
+| [`Extension/data/ist/`](Extension/data/ist/) | Dataset provenance, license, and download instructions |
+| [`archive/`](archive/) | Course submissions and the earlier manuscript |
