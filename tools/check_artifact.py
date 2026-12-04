@@ -11,6 +11,7 @@ CHECKS = (
     "run_submission_checks.py",
     "verify_workshop_numbers.py",
     "verify_strengthening.py",
+    "verify_v2_tables.py",
 )
 SENSITIVITY_DRIVERS = ("run_external_validity.py", "run_reward_reversal.py")
 

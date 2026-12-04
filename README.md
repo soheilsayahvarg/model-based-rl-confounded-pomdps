@@ -2,7 +2,8 @@
 
 Soheil Sayah Varg, Mahdi Shirinbayan, Mahdi Ostadmohammadi, and Amirhomayoon Sharifizade
 
-[Preprint source](Extension/paper/workshop_draft.tex) ·
+[arXiv record](https://arxiv.org/abs/2611.36443) ·
+[Revision 2 source](Extension/paper/workshop_draft.tex) ·
 [Build the paper](Extension/paper/README.md) ·
 [Verify and reproduce the experiments](Extension/paper/REPRODUCE.md)
 
@@ -12,9 +13,12 @@ largest sample size, adding a behavior-cloned candidate improves pessimistic
 selection in the original synthetic design. Across five new environments,
 adding the candidate with calibration held fixed reduces mean regret from
 0.2607 to 0.0396. Under reward reversal, candidate addition increases mean
-regret in four of the five tested environments. A single-decision
-illustration using public International Stroke Trial outcomes finds no
-resolved survival-value difference.
+regret in four of the five tested environments for the pessimistic selector.
+The paired comparisons also track the effect on plug-in selection. Separate
+fixed-policy experiments vary the ridge schedule, horizon, stage penalties,
+and logging distribution. A single-decision illustration using public
+International Stroke Trial outcomes finds no resolved survival-value
+difference.
 
 The study examines a heuristic selector with an incomplete instrument and
 an unrestricted bridge class. Its bridge estimator follows the

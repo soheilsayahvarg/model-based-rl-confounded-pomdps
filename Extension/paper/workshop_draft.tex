@@ -1,4 +1,4 @@
-% Canonical preprint source; packaged as main.tex for arXiv.
+% Revised preprint source for arXiv v2; packaged as main.tex.
 % Self-contained: bibliography is inline and no external assets are required.
 \documentclass[11pt]{article}
 \usepackage[margin=1in]{geometry}
@@ -20,33 +20,29 @@
 \newcommand{\MaximumRestartGap}{0.0003871}
 \title{Candidate-Set Sensitivity of Proximal Pessimistic Policy Selection}
 \author{\begin{tabular}{@{}c@{\hspace{2.5em}}c@{}}Soheil Sayah Varg & Mahdi Shirinbayan \\ Mahdi Ostadmohammadi & Amirhomayoon Sharifizade\end{tabular}}
-\date{November 11, 2026}
+\date{December 2, 2026}
 \begin{document}
 \maketitle
 \begin{abstract}
-We study a tabular implementation of proximal policy evaluation followed by
-pessimistic selection in confounded partially observable Markov decision
-processes. In one synthetic environment, a calibrated, class-free ellipsoid
-selector becomes worse as the sample size increases, while a plug-in selector
-using the same fitted bridges improves. This finding depends strongly on the
-candidate set: adding a behaviour clone learned from logged data reduces
-the largest-sample mean regret from $0.1814$ to $0.0363$ on a common
-augmented-set reference over 20 simulation seeds. The matched plug-in has mean
-regret $0.00002$ on that set. A blockwise null-space calculation explains a possible source
-of persistent penalties, but does not imply an impossibility of policy ranking.
-Across five new environments with fixed calibration and disjoint trajectory
-seeds, adding the behaviour-cloned candidate reduces the largest-sample mean
-regret of pessimistic selection from $0.2607$ to $0.0396$. The corresponding
-plug-in mean is $0.0327$, so its near-zero regret in the
-original environment does not generalize.
-Reversing the reward action columns while retaining the logger reverses the
-direction of the candidate intervention in four of five environments.
-A one-decision illustration using public randomized stroke-trial outcomes
-finds no resolved value benefit under artificially induced training selection.
-We give the correct pairwise comparison and identify implementation and
-reporting conditions needed to interpret these experiments. The evidence is a
-case study of a heuristic implementation outside identification assumptions,
-not a refutation of proximal reinforcement learning guarantees.
+We study candidate-set sensitivity in tabular proximal policy selection
+for confounded partially observable Markov decision processes. In one
+synthetic environment, a heuristic ellipsoid selector worsens with sample
+size, while a plug-in selector using the same fitted bridges improves.
+Adding a behaviour clone learned from logged data reduces the pessimistic
+selector's largest-sample mean regret from $0.1814$ to $0.0363$ on a common
+reference over 20 simulation seeds, with little change for plug-in.
+Across five new environments with fixed calibration, adding the clone
+reduces largest-sample mean pessimistic regret from $0.2607$ to $0.0396$.
+Plug-in also benefits on average in these environments. Reversing the
+reward action columns while retaining the logger makes candidate addition
+harm both selectors on average. Archived fixed-policy diagnostics show
+that ridge schedules, horizon, stage penalties, and the logging distribution
+can affect the relative performance of the two selectors. A one-decision
+illustration using randomized stroke-trial outcomes resolves no value
+benefit under artificially induced training selection. A null-space
+calculation identifies one source of persistent penalties; policy ranking
+depends on pairwise score differences. The main tabular experiments use a
+heuristic implementation outside the anchor method's identification assumptions.
 \end{abstract}
 
 \section{Question and scope}
@@ -63,7 +59,8 @@ lies outside the completeness assumptions supporting the original guarantees.
 Moreover, our principal selection runs omit the bounded bridge class and use
 coordinate descent for the coupled minimization. We call the resulting scores
 \emph{heuristic pessimistic scores}, rather than certified lower confidence
-bounds. Conclusions apply to this implementation and environment.
+bounds. We report the matched candidate intervention and use separate
+fixed-candidate experiments to examine design choices that change the ranking.
 
 Pessimism's dependence on data coverage is established in offline
 RL~\cite{jin}; it is not a new general mechanism discovered here. Our useful
@@ -92,7 +89,7 @@ the fitted bridges and per-seed regret reference fixed and measures how
 adding a behaviour-cloned candidate from the logged data changes heuristic
 pessimistic selection. A score-error calculation characterizes when candidate
 addition can increase regret. We test sensitivity in new environments and
-under reward reversal.
+under reward reversal, and examine scoring ablations on fixed policy sets.
 
 \section{Block geometry and policy comparisons}
 Freeze every bridge block except one. Its empirical regularized loss has
@@ -450,6 +447,45 @@ directions, not a claim that adding a logged-data clone reliably repairs
 pessimistic selection. The reversed-reward case is a deliberately constructed
 stress control rather than a naturally occurring clinical or robotic benchmark.
 
+\subsection{Candidate addition across scoring rules}
+Table~\ref{tab:paired-scoring} compares the two selectors on the same
+intervention. For each fitted dataset, gain is regret with six candidates
+minus regret after adding the clone, evaluated against the common augmented
+reference. We pair the gains across scoring rules before taking their
+difference. In the original environment, the large gain is specific to the
+pessimistic selector. In transfer, both selectors benefit on average; under
+reward reversal, both are harmed on average. In these two designs, the
+intervals on the difference include zero. At $N=128000$, the clone improves
+on the pessimistic six-policy choice in true value on all 50 transfer fits,
+and is selected on 48. Under reversal, it has lower true value than that
+choice on all 25 fits, but is still selected on 13.
+
+Across the 205 fits in these three designs, the selected pessimistic
+candidate's minimum score over recorded restarts exceeds every competitor's
+maximum recorded score in both candidate sets (410 rankings). The smallest
+such margin is $0.000376$. This checks the observed restart endpoints only.
+
+\begin{table}[!ht]
+\centering \small
+\caption{Paired regret gains from adding the logged-data clone (larger is
+better). Entries give the mean and descriptive 95\% Student-$t$ half-interval.
+Units are trajectory seeds in the original environment and environment means
+in the other rows. The last column pairs the two gains within each unit.}
+\label{tab:paired-scoring}
+\begin{tabular}{lrrccc}
+\toprule
+Design & $N$ & Units & Pessimistic & Plug-in & Difference \\
+\midrule
+% BEGIN DATA candidate
+Original & 128,000 & 20 & $0.1451\pm 0.0348$ & $0.0010\pm 0.0004$ & $0.1441\pm 0.0349$ \\
+Transfer & 8,000 & 5 & $0.1692\pm 0.1614$ & $0.1791\pm 0.1657$ & $-0.0099\pm 0.0427$ \\
+Transfer & 128,000 & 5 & $0.2211\pm 0.1208$ & $0.1858\pm 0.1614$ & $0.0353\pm 0.0900$ \\
+Reward reversal & 128,000 & 5 & $-0.1320\pm 0.1359$ & $-0.1009\pm 0.1440$ & $-0.0311\pm 0.1480$ \\
+% END DATA candidate
+\bottomrule
+\end{tabular}
+\end{table}
+
 \subsection{A real-outcome stroke-trial boundary case}
 To examine medical relevance without inventing patient counterfactuals, we
 add a single-decision ($T=1$) illustration using the public corrected version
@@ -523,13 +559,131 @@ relative to these contrasts. This is real patient-outcome evidence for a
 controlled \emph{semi-synthetic} selection-bias test, not validation of sequential
 clinical RL, naturally available proxies, or treatment effectiveness.
 
+\section{Additional diagnostics with fixed candidate sets}
+\label{sec:diagnostics}
+These exploratory experiments predate the logged-data clone study. The
+tabular diagnostics compare the original six fixed policies using regret
+relative to the best of those six. The logging diagnostic uses a different
+synthetic generator and its own fixed policy set.
+
+\paragraph{Ridge schedule and horizon.}
+Table~\ref{tab:schedules} compares settings of $\kappa$ at fixed $\tau=0$.
+Each schedule changes both the fitted bridges and the ellipsoid radii and
+was calibrated separately to a first-stage reward-block width of $0.12$
+for the same reference policy at $N=2000$ and seed 0. Within a row,
+the plug-in and pessimistic arms share their fitted bridges. At $T=3$ and
+$N=128000$, plug-in ties the pessimistic arm at $\kappa=0.5$ and has lower
+mean regret at $\kappa=1$ and $1.5$. At $\kappa=1.5$ and $T=6$, the paired
+pessimistic-minus-plug-in gap at $N=128000$ is $0.3146\pm0.0898$ (20 seeds,
+95\% Student-$t$ half-interval). The pessimistic selector chooses the
+uniform policy on all 20 fits, while plug-in chooses the best fixed policy
+on 18. Cumulative reward scales with the horizon, so each comparison is
+interpreted within its horizon.
+
+\begin{table}[!ht]
+\centering \small
+\caption{Mean regret for three ridge schedules at $T=3$ and one schedule
+at $T=6$. Each matched comparison uses 20 seeds, shared fitted bridges and
+six fixed candidates.}
+\label{tab:schedules}
+\begin{tabular}{rrcccc}
+\toprule
+& & \multicolumn{2}{c}{$N=2{,}000$} & \multicolumn{2}{c}{$N=128{,}000$} \\
+\cmidrule(lr){3-4}\cmidrule(l){5-6}
+$T$ & $\kappa$ & Pessimistic & Plug-in & Pessimistic & Plug-in \\
+\midrule
+% BEGIN DATA schedule
+3 & $0.5$ & $0.1457$ & $0.1542$ & $0.1641$ & $0.1641$ \\
+3 & $1.0$ & $0.1230$ & $0.1641$ & $0.0644$ & $0.0032$ \\
+3 & $1.5$ & $0.0952$ & $0.0894$ & $0.1804$ & $0.0000$ \\
+6 & $1.5$ & $0.2257$ & $0.2128$ & $0.3770$ & $0.0623$ \\
+% END DATA schedule
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Stage-specific penalties.}
+With $T=3$ and $\kappa=1.5$, we compare full block perturbations with
+three restrictions on the same fitted bridges. Tail fixes the first-stage
+reward and dynamics bridges at their fitted centres. Proj1 restricts the
+first-stage perturbations to the empirical signal spaces. ProjAll does so
+at every stage. We repeat the ablation with dense transitions and with
+strictly positive rank-two transitions, retaining the other environment
+components. In the dense design, all three restrictions recover the best
+fixed policy in every fit at $N=128000$, while each increases mean regret
+at $N=2000$ relative to the full arm. The rank-two design also has lower
+large-sample regret under the three restrictions, with residual error
+(Table~\ref{tab:stages}). These are scoring ablations. They do not certify
+coverage for the restricted regions.
+
+\begin{table}[!ht]
+\centering \small
+\caption{Mean regret for stage-specific ablations (20 seeds per row).
+The six policies and fitted bridges are shared across scoring arms within
+each fit.}
+\label{tab:stages}
+\begin{tabular}{lrccccc}
+\toprule
+Transitions & $N$ & Full & Tail & Proj1 & ProjAll & Plug-in \\
+\midrule
+% BEGIN DATA stage
+Dense & 2,000 & $0.0952$ & $0.1093$ & $0.1292$ & $0.1093$ & $0.0894$ \\
+Dense & 128,000 & $0.1804$ & $0.0000$ & $0.0000$ & $0.0000$ & $0.0000$ \\
+Rank two & 2,000 & $0.0855$ & $0.0713$ & $0.1256$ & $0.1256$ & $0.0713$ \\
+Rank two & 128,000 & $0.0997$ & $0.0096$ & $0.0257$ & $0.0096$ & $0.0072$ \\
+% END DATA stage
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Logging distribution.}
+A separate three-stage linear-Gaussian simulation uses a continuous latent
+state, three discrete actions, and four observation-independent candidates.
+The offset $b$ in the logger's coefficient on dose changes the logged action
+distribution while holding candidate values fixed. We use finite-action
+linear bridges and base each block radius on the smallest eigenvalue of
+its regularized Hessian. For each setting, we fit on 2,000 trajectories per
+seed and average heuristic regret over five seeds and
+three width multipliers. As the best candidate's action becomes more frequent
+in the logs, its relative score decrement falls and mean pessimistic regret
+is nonincreasing (Table~\ref{tab:logging}). Plug-in regret is zero at all
+five settings. The logged frequency is a marginal diagnostic of the
+intervention, which can also change the available information about the latent
+state.
+
+\begin{table}[!ht]
+\centering \small
+\caption{Changing the logger with fixed dynamics, rewards and candidates.
+Frequency is the logged fraction of the action used by the best fixed
+candidate. The penalty ratio divides its mean score decrement
+(plug-in score minus heuristic score) by the mean decrement for the other
+candidates. Width multipliers are $0.1$, $0.3$ and $1$. The plug-in
+selector uses the same fitted bridges.}
+\label{tab:logging}
+\begin{tabular}{rcccc}
+\toprule
+$b$ & Frequency & Pessimistic regret & Plug-in regret & Penalty ratio \\
+\midrule
+% BEGIN DATA logging
+$0$ & $0.124$ & $0.367$ & $0.000$ & $1.846$ \\
+$-1$ & $0.244$ & $0.211$ & $0.000$ & $1.400$ \\
+$-2$ & $0.407$ & $0.211$ & $0.000$ & $1.038$ \\
+$-3$ & $0.582$ & $0.140$ & $0.000$ & $0.731$ \\
+$-4$ & $0.727$ & $0.000$ & $0.000$ & $0.486$ \\
+% END DATA logging
+\bottomrule
+\end{tabular}
+\end{table}
+
 \section{Limitations and practical implications}
-The sequential evidence comes from one synthetic generator. It does not
-establish general superiority or failure. Hand-chosen policies, seed-0 calibration,
-an incomplete instrument, omission of the bounded bridge class, and an
-uncertified joint optimizer all limit interpretation. No claim is made about
-global optimal policy regret, deployment safety, or a pre-fit test usable
-without access to latent primitives.
+The sequential evidence comes from two synthetic generators, and the
+candidate-addition experiments use one tabular family. Hand-chosen policies,
+seed-0 calibration, an incomplete instrument in the main design, omission of
+the bounded bridge class, and an uncertified joint optimizer all limit
+interpretation. The fixed-candidate diagnostics were selected from past runs
+and should be interpreted as exploratory. No claim is made about global
+optimal policy regret, deployment safety, or a pre-fit test usable without
+access to latent primitives.
 
 History length alone does not guarantee identification; transition and proxy
 rank conditions still matter. Neither marginal-width diagnostics nor small
@@ -550,16 +704,14 @@ identification, clinical transportability or confidence-calibration limits.
 \section{Conclusion}
 A calibrated, class-free proximal pessimism implementation selects worse
 candidates as data increases in the original incomplete tabular design.
-Candidate addition improves selection in five new environments at the larger
-sample size, but harms it in four of five reward-reversal environments.
-Thus a logged-data clone is a useful sensitivity diagnostic, not a universal
-remedy. The blockwise width floor is valid under its stated geometry;
-policy ordering requires a pairwise or joint analysis. The defensible
-contribution is an empirical sensitivity study with explicit implementation
-limits, rather than a general impossibility or criticism of the anchor theorem.
-The real-outcome IST boundary case resolves no survival-value improvement;
-it supports transparent evaluation of selection sensitivity rather than
-medical efficacy or validation of sequential clinical deployment.
+Adding a logged-data clone improves pessimistic selection in five new
+environments at the larger sample size, but harms it in four of five
+reward-reversal environments. The paired comparisons show that the
+intervention also affects plug-in selection. On fixed candidate sets, the
+ridge schedule, horizon, stages penalized and logger each affect the scoring
+comparison. These results motivate reporting matched policy rankings across
+candidate sets and scoring settings. The real-outcome IST boundary case
+resolves no survival-value improvement.
 
 \paragraph{Use of AI tools.}
 Anthropic Claude (Fable and Opus) assisted with research code development.
@@ -713,7 +865,7 @@ $\bar r\pm t_{.975,19}s_r/\sqrt{20}$ with sample standard deviation $s_r$.
 Paired comparisons apply this expression to the within-seed regret differences.
 
 \paragraph{Computational record.}
-The new experiment uses Python 3.12.14, NumPy 2.5.3 and SciPy 1.18.1.
+The logged-data clone experiment uses Python 3.12.14, NumPy 2.5.3 and SciPy 1.18.1.
 The reproduction files are:
 \begin{flushleft}\small
 Driver: \path{Extension/poc/run_learned_bc.py}\\
@@ -750,6 +902,16 @@ made available under the Open Data Commons Attribution License (ODC-By 1.0),
 \url{https://opendatacommons.org/licenses/by/1-0/}. This data licence is separate
 from the MIT code licence. The stored experiment record contains aggregate
 counts, scores and six-by-two policies, not patient records.
+
+\paragraph{Additional diagnostics.}
+The archive includes the fixed-policy schedule, horizon and stage-ablation
+outputs and the logging-sweep summary. The former retain ordered policy
+selections and exact candidate values; the latter retains aggregate
+statistics. The archive README gives rerun commands. The v2 table checker
+reconstructs the paired scoring contrasts from per-fit records, recomputes
+the tabular regrets from the stored selections, and checks the logging
+table against its aggregate output.
+
 \paragraph{Artifact availability.}
 The named release includes the reproduction code, raw JSON records,
 reference-version constraints and MIT code license as ancillary material
