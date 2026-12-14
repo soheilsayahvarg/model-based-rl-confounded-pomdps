@@ -1,8 +1,8 @@
 # Research extension
 
-Start with the [current preprint](paper/workshop_draft.tex) and its
+Start with the [current preprint](paper/preprint.pdf) and its
 [reproduction guide](paper/REPRODUCE.md). The guide identifies which scripts
-and stored results support each table.
+and stored results support Figure 1 and Tables 1–9.
 
 - [`src/`](src/) contains the environments, estimators, and optimizers.
 - [`poc/`](poc/) contains experiment drivers and verification scripts.

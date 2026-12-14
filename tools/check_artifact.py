@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 DRIVERS = ROOT / "Extension" / "poc"
@@ -34,7 +35,18 @@ def main():
         result = subprocess.run([sys.executable, str(DRIVERS / script)], cwd=ROOT, env=child_env)
         if result.returncode:
             return result.returncode
-    return 0
+
+    print("\nRecreating Figure 1", flush=True)
+    figure = ROOT / "Extension" / "paper" / "gains.pdf"
+    if not figure.is_file():
+        raise FileNotFoundError(figure)
+    with TemporaryDirectory() as directory:
+        output = Path(directory) / figure.name
+        result = subprocess.run(
+            [sys.executable, str(DRIVERS / "plot_gains.py"), "--out", str(output)],
+            cwd=ROOT, env={**env, "MPLBACKEND": "Agg"},
+        )
+        return result.returncode
 
 
 if __name__ == "__main__":

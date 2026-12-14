@@ -1,8 +1,6 @@
-% Revised preprint source for arXiv v2; packaged as main.tex.
-% Self-contained: bibliography is inline and no external assets are required.
 \documentclass[11pt]{article}
 \usepackage[margin=1in]{geometry}
-\usepackage{amsmath,amssymb,amsthm,booktabs,hyperref}
+\usepackage{amsmath,amssymb,amsthm,booktabs,graphicx,hyperref}
 \hypersetup{hidelinks,
  pdftitle={Candidate-Set Sensitivity of Proximal Pessimistic Policy Selection},
  pdfauthor={Soheil Sayah Varg, Mahdi Shirinbayan, Mahdi Ostadmohammadi, Amirhomayoon Sharifizade}}
@@ -20,274 +18,396 @@
 \newcommand{\MaximumRestartGap}{0.0003871}
 \title{Candidate-Set Sensitivity of Proximal Pessimistic Policy Selection}
 \author{\begin{tabular}{@{}c@{\hspace{2.5em}}c@{}}Soheil Sayah Varg & Mahdi Shirinbayan \\ Mahdi Ostadmohammadi & Amirhomayoon Sharifizade\end{tabular}}
-\date{December 2, 2026}
+\date{December 14, 2026}
 \begin{document}
 \maketitle
 \begin{abstract}
-We study candidate-set sensitivity in tabular proximal policy selection
-for confounded partially observable Markov decision processes. In one
-synthetic environment, a heuristic ellipsoid selector worsens with sample
-size, while a plug-in selector using the same fitted bridges improves.
-Adding a behaviour clone learned from logged data reduces the pessimistic
-selector's largest-sample mean regret from $0.1814$ to $0.0363$ on a common
-reference over 20 simulation seeds, with little change for plug-in.
-Across five new environments with fixed calibration, adding the clone
-reduces largest-sample mean pessimistic regret from $0.2607$ to $0.0396$.
-Plug-in also benefits on average in these environments. Reversing the
-reward action columns while retaining the logger makes candidate addition
-harm both selectors on average. Archived fixed-policy diagnostics show
-that ridge schedules, horizon, stage penalties, and the logging distribution
-can affect the relative performance of the two selectors. A one-decision
-illustration using randomized stroke-trial outcomes resolves no value
-benefit under artificially induced training selection. A null-space
-calculation identifies one source of persistent penalties; policy ranking
-depends on pairwise score differences. The main tabular experiments use a
-heuristic implementation outside the anchor method's identification assumptions.
+A behaviour clone imitates the actions in a logged dataset. Offline
+reinforcement learning studies often use it as a baseline. What changes
+when a policy selector can choose the clone? We compare a heuristic
+proximal pessimistic selector with a plug-in selector in simulated
+confounded environments with an incomplete proxy. At 128,000 trajectories
+per fit, adding a clone to six policies closes about 80 percent of the
+mean regret gap in the initial environment. The fitted model and all
+six original scores stay fixed. We keep the penalty calibration fixed
+across five further environments where the logger favours high-reward
+actions. Adding the clone reduces mean pessimistic regret across these
+environments from $0.2607$ to $0.0396$. When we reverse the rewards
+and keep the logger fixed, adding the clone raises mean regret from
+$0.1372$ to $0.2692$. Plug-in selection shows the same change in
+direction. Tracking which policy the clone displaces reveals how the
+candidate set shapes a comparison of scoring rules.
 \end{abstract}
 
-\section{Question and scope}
-When logged actions depend on a latent state, observation-only policy
-evaluation can be confounded. Hong, Qi and Xu~\cite{hong} identify reward and
-transition effects using bridge functions and propose pessimistic optimization
-over confidence regions intersected with a bounded bridge class. We implement
-the tabular bridge estimator and ask a narrower empirical question: can a
-pessimism layer worsen selection on fixed fits, and how much does the candidate
-set change that finding?
+\section{Introduction}
+Consider a policy selector that becomes less effective as it sees more
+data. In our first experiment, a pessimistic selector eventually chooses
+a policy that ignores every observation and flips a fair coin. A plug-in
+selector using the same fitted model chooses the best of the six policies
+on offer. The contrast seems to point to a problem with the penalty.
 
-The experiment deliberately uses an inadequate negative control. It therefore
-lies outside the completeness assumptions supporting the original guarantees.
-Moreover, our principal selection runs omit the bounded bridge class and use
-coordinate descent for the coupled minimization. We call the resulting scores
-\emph{heuristic pessimistic scores}, rather than certified lower confidence
-bounds. We report the matched candidate intervention and use separate
-fixed-candidate experiments to examine design choices that change the ranking.
+There is another way to probe that result. A policy that imitates the
+logged actions is often evaluated alongside an offline learner~\cite{kumar}.
+We give the selector the option to choose that policy. With no change to
+the six existing scores, the gap between the two selectors shrinks by
+about four fifths in the original environment. The comparison depends on
+which policies the evaluator put on the list.
 
-Pessimism's dependence on data coverage is established in offline
-RL~\cite{jin}; it is not a new general mechanism discovered here. Our useful
-observation is the size of a candidate-set intervention on otherwise matched
-fits. Nonidentification and null-space orthogonality are also established
-inverse-problem facts~\cite{babii}. The following calculations provide context,
-not a claim of a novel general impossibility theorem.
+The logger in this experiment favours rewarding actions. Would the
+selector still choose the clone if imitating the logger were costly?
+We change the rewards in five simulated
+environments while keeping the logging policy fixed. The pessimistic
+selector switches to the clone less often under reversed rewards, yet it
+still switches in 13 of 25 fits. Every one of those switches lowers the
+true value of the selected policy.
 
-\paragraph{Relation to prior work.}
-Rank or completeness conditions support proxy identification~\cite{miao,tchetgen}
-and proximal off-policy evaluation~\cite{bennett}. Regularization under
-nonidentification~\cite{babii} provides the geometric context.
+We study this effect in a tabular implementation of proximal policy
+selection for confounded partially observable Markov decision processes
+(POMDPs). The logger observes a latent state that the candidate policies
+cannot see. The resulting gap between what the logger knows and what the
+clone can imitate makes it possible to study both the quality of the
+candidate and the selector's willingness to choose it.
 
-In confounded POMDPs, Venkatesh and Malikopoulos~\cite{venkatesh} compare
-cross-fitting with a single split in a first-step observation-transition
-recovery experiment. Wang et al.~\cite{wang} fit neural reward and dynamics
-bridges and use model rollouts for policy optimization. Kuang et
-al.~\cite{kuang} measure value-estimation error for prespecified policies with
-a distinct tabular estimator.
+\section{Measuring the effect of one more policy}
+\label{sec:design}
+\paragraph{One fit, two choices.}
+For each logged dataset we fit reward and transition bridges, functions
+that use proxy observations to estimate how actions affect rewards and
+future observations. The plug-in selector evaluates a policy at the fitted
+bridges. The pessimistic selector searches over ellipsoids around those
+fits for a lower value. Both score the same six stationary policies, which
+range from constant actions to randomized decisions based on the current
+observation. We then add a seventh policy, a clone trained on the first
+observation and action of each trajectory in the training split.
 
-Related offline-RL work studies distribution shift and coverage~\cite{levine,jin},
-comparisons with behaviour cloning~\cite{kumar}, and ranking under
-uncertainty~\cite{yang}. Kallus and Zhou~\cite{kalluszhou} optimize
-confounding-robust improvement relative to a baseline. Our experiment holds
-the fitted bridges and per-seed regret reference fixed and measures how
-adding a behaviour-cloned candidate from the logged data changes heuristic
-pessimistic selection. A score-error calculation characterizes when candidate
-addition can increase regret. We test sensitivity in new environments and
-under reward reversal, and examine scoring ablations on fixed policy sets.
-
-\section{Block geometry and policy comparisons}
-Freeze every bridge block except one. Its empirical regularized loss has
-quadratic difference $(b-\hat b)^\top H(b-\hat b)$, where
-$H=A+\lambda I$, $A\succeq0$, $\lambda>0$, and radius $\xi\ge0$.
-We write $\lVert g\rVert_{H^{-1}}=\sqrt{g^\top H^{-1}g}$.
-The corresponding ellipsoid is
+For a fixed scoring rule, let $i$ be the original winner, $b$ the clone,
+and $j$ the winner after adding it. The original scores and their tie order
+stay fixed. With $V$ denoting expected cumulative reward in the simulator,
+the gain from adding the clone is
 \begin{equation}
- C_\xi=\{b:(b-\hat b)^\top H(b-\hat b)\le\xi\}.
+ G=V(j)-V(i)=\mathbf{1}\{j=b\}\,[V(b)-V(i)].
+ \label{eq:switch}
 \end{equation}
-For the blockwise linear functional $V_g(b)=g^\top b$, its exact minimum is
-$g^\top\hat b-W_g$, with $W_g=\sqrt{\xi}\|g\|_{H^{-1}}$.
-Let $\mathcal N=\ker A$, with orthogonal projector $\Pn$.
+This is also the reduction in regret when both choices are evaluated
+against the best of the seven policies. The identity separates two
+questions that an average regret can obscure. How often does the selector
+switch? How much does it gain or lose when it does?
 
-\begin{proposition}[An ellipsoid width requirement]
-If $\Pn\hat b=0$ and $b_\star\in C_\xi$, then
-\begin{equation}
- W_g\ge\|\Pn b_\star\|\,\|\Pn g\|.
- \label{eq:floor}
-\end{equation}
-\end{proposition}
-\begin{proof}
-Define the absolute null-space norms
-$\beta=\lVert\Pn b_\star\rVert_2$ and
-$\beta_g=\lVert\Pn g\rVert_2$; neither is a normalized fraction.
-Because $A\succeq0$ and $\Pn\hat b=0$, coverage implies
-\[
- \xi\ge(b_\star-\hat b)^\top H(b_\star-\hat b)
- \ge\lambda\beta^2.
-\]
-On $\mathcal N$, $H$ acts as $\lambda I$; on its orthogonal complement,
-$H^{-1}$ is positive definite. Hence
-$g^\top H^{-1}g\ge\beta_g^2/\lambda$. Therefore
-\begin{equation*}
- \begin{aligned}
- W_g&=\sqrt{\xi\,g^\top H^{-1}g}\\
-    &\ge\sqrt{(\lambda\beta^2)(\beta_g^2/\lambda)}
-     =\beta\beta_g.
- \end{aligned}
-\end{equation*}
-\end{proof}
+\paragraph{Changing the incentive to imitate.}
+Each trajectory has three decisions and two actions per decision. In the original reward design, the
+logger takes the better immediate action with probability $.95$ in each
+latent state. We calibrate the pessimistic penalty once in an initial
+environment and carry it to five new draws from the same generator. In
+each of these five environments, we then swap the two actions' reward
+distributions in every state. The logger, transitions, observations and
+penalty calibration stay fixed. We draw fresh trajectories and refit the
+bridges for each reward design. We evaluate policies exactly by dynamic
+programming.
 
-This concerns the \emph{full ellipsoid} and one linear block. Intersecting it
-with a bridge class changes the support function and can reduce the width.
-A null space forced by the stage-1 instrument alphabet need not persist in
-later empirical blocks with many history cells. Population and empirical null
-spaces must be analyzed separately; a dimension bound fixes neither the
-orientation of an empirical null nor the leakage of a changing gradient.
+\paragraph{Scope of the comparison.}
+Hong, Qi and Xu~\cite{hong} derive guarantees under identification
+conditions and optimize over regions intersected with a bounded bridge
+class. Here the binary proxy cannot distinguish all four latent states
+in the first-stage moment equations. We use a
+diagnostic ridge schedule, omit the class constraint and approximate the
+joint minimum by coordinate descent. This setting lets us examine the
+rankings of a heuristic selector when the proxy is incomplete.
+Appendix~\ref{app:design} gives the construction and calibration.
 
-\begin{proposition}[Pairwise uncertainty]
-With the other blocks frozen, write each policy's affine value as
-$V_i(b)=c_i+g_i^\top b$ and $V_j(b)=c_j+g_j^\top b$.
-On the same region,
-\begin{equation}
- \begin{aligned}
- \inf_{b\in C_\xi}\bigl(V_i(b)-V_j(b)\bigr)
- &=c_i-c_j+(g_i-g_j)^\top\hat b\\
- &\quad-\sqrt\xi\|g_i-g_j\|_{H^{-1}}.
- \end{aligned}
- \label{eq:pairwise}
-\end{equation}
-Thus positivity of the right-hand side certifies this blockwise ordering.
-\end{proposition}
-\begin{proof}
-Apply the ellipsoid support formula to $g_i-g_j$ and retain the constant
-$c_i-c_j$. It vanishes only when those offsets are equal.
-\end{proof}
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=.98\linewidth]{gains.pdf}
+\caption{Each row compares the same environment under two reward designs.
+A point to the right of zero means that adding the clone improves the
+selected policy. Points average 10 fits under original rewards and 5 under
+reversed rewards, each with 128,000 trajectories. Both selectors keep the
+original choice under reversed rewards in E5.}
+\label{fig:gains}
+\end{figure}
 
-Large marginal widths do not establish ranking impossibility. For example,
-let $b=(2,u)$, $|u|\le10$, $g_i=(1,1)$ and $g_j=(0,1)$.
-Both marginal intervals have half-width 10, exceeding the value difference 2,
-yet $V_i-V_j=2$ throughout the region. The common unidentified component
-cancels. An impossibility of ranking would require observationally
-indistinguishable admissible models with different policy orderings, which we
-have not constructed. The coupled multiblock comparison is generally
-multilinear and is not certified by Eq.~\eqref{eq:pairwise} alone.
+\section{When does the clone help?}
+\paragraph{The original gap.}
+With six candidates, mean pessimistic regret grows from $.0952$ at
+2,000 trajectories to $.1804$ at 128,000, while plug-in regret falls
+from $.0894$ to zero (Table~\ref{tab:fixed}). At the larger sample size,
+all 20 fits produce the same disagreement. Plug-in chooses action 1
+at every step. Pessimism chooses the uniform policy.
 
-\begin{proposition}[Candidate addition and relative score error]
-Fix true values $V$ and finite scores $s$ on nonempty finite candidate pools
-$\mathcal P\subseteq\mathcal Q$, keeping each existing candidate's score
-unchanged. Let $i\in\arg\max_{\mathcal P}s$ and
-$j\in\arg\max_{\mathcal Q}s$, and define
-$e(\pi)=s(\pi)-V(\pi)$ and
-$R_{\mathcal Q}(\pi)=\max_{\rho\in\mathcal Q}V(\rho)-V(\pi)$.
-Then
-\begin{equation}
-\begin{aligned}
-R_{\mathcal Q}(i)-R_{\mathcal Q}(j)
- &=s(j)-s(i)+e(i)-e(j)\\
- &\ge-\bigl(\max_{\mathcal Q}e-\min_{\mathcal Q}e\bigr).
-\end{aligned}\label{eq:addition}
-\end{equation}
-If $|e|\le\epsilon$, candidate addition can worsen regret by at most
-$2\epsilon$. If all scores are valid lower bounds, the possible harm is at
-most $V(i)-s(i)$, but need not be zero.
-\end{proposition}
-\begin{proof}
-The common regret reference cancels, and substituting $V=s-e$ gives the
-identity. Nested maximization implies $s(j)\ge s(i)$, giving the inequality.
-For lower scores, write $a=V-s\ge0$: then
-$V(i)-V(j)=s(i)-s(j)+a(i)-a(j)\le a(i)$.
-\end{proof}
-This is elementary finite-pool score-comparison algebra, not a new
-identification theorem. Common score bias cancels; relative errors matter.
-Even valid lower scores allow harm: an old candidate with
-$(V,s)=(.8,.1)$ loses to a new one with $(V,s)=(.3,.2)$.
-Accordingly, a clone is a diagnostic candidate, not a guaranteed repair.
+Why does the ranking flip? The uniform policy trails the constant policy
+by $.22175$ in mean plug-in score. Its mean penalty is $.58931$ smaller,
+giving it a $.36756$ lead under pessimistic scoring.
+Appendix~\ref{app:geometry} explains how large
+uncertainty in individual values can coexist with a stable ordering.
 
-\paragraph{Moment-consistent relaxation.}
-For a consistent exact moment equation $Lb=y$ (so $y\in\operatorname{range}L$),
-write $b_0=L^\dagger y$ and assume
-$\|b\|\le M$, with $M\ge\|b_0\|$. The half-width of $g^\top b$ over this
-relaxed set is
-\begin{equation}
- \|P_{\ker L}g\|\sqrt{M^2-\|b_0\|^2}.
-\end{equation}
-If $b_\star$ solves those same exact moments, choosing $M=\|b_\star\|$
-gives $\|P_{\ker L}g\|\|P_{\ker L}b_\star\|$. This choice of $M$ is
-necessary for that equality when $\|P_{\ker L}g\|>0$; when it is zero,
-both expressions vanish for every admissible $M$. The half-width need not
-equal the identified interval over valid POMDP primitives. In particular, the
-true bridge norm and latent model are not available to a practitioner before
-fitting.
+With the clone available, the pessimistic selector picks it in 16 of 20
+fits. The plug-in selector picks it in all 20. The mean regret gap between
+the two selectors falls from $.1804$ to $.0363$. On a common seven-policy
+reference, the mean gains are $.1451$ for pessimism and $.0010$ for
+plug-in (Table~\ref{tab:paired-scoring}).
 
-\paragraph{Rate interpretation.}
-With $\lambda=\lambda_0 N_2^{-\kappa}$ and
-$\xi=cN_2^{\tau-1}/m$, the null contribution to the width is exactly
-\begin{equation}
- W_{\mathrm{null}}=\sqrt{c/(m\lambda_0)}
- N_2^{(\tau+\kappa-1)/2}\|\Pn g\|.
-\end{equation}
-Growth follows only if the null-gradient norm does not decay fast enough;
-an exponent alone does not determine regret. Bounded classes also prevent
-unbounded value excursions. We use $(\tau,\kappa)=(0,1.5)$ as a diagnostic
-schedule; it is not an admissible instantiation of the published theoretical
-schedule and carries no theoretical coverage claim.
+\paragraph{Five new environments.}
+At 128,000 trajectories, the clone has higher true value than the
+pessimistic selector's original choice in all 50 fits. The selector switches
+in 48, gaining $.2303$ on average when it switches. Mean regret falls from
+$.2607$ to $.0396$, with improvements in all five environments
+(Figure~\ref{fig:gains}). The plug-in selector also benefits substantially,
+gaining $.1858$ on average. The outsized benefit for pessimism in the
+initial environment thus depends in part on how well plug-in already does
+with six policies.
 
-\section{Experimental protocol}
-\paragraph{Environment.}
-The primary setting has $|S|=4$, $|O|=6$, $|O_0|=2$, $|A|=2$, horizon $T=3$,
-and environment seed 0. Emissions, negative controls and transitions are
-random stochastic matrices with a diagonal boost. Rewards are Bernoulli;
-action $s\bmod2$ has mean .85. The logger is
+\paragraph{Reversing rewards.}
+The clone now has lower value than the pessimistic selector's original
+choice in all 25 fits. The selector switches in 13, losing $.2538$ on
+average per switch. Mean regret rises from $.1372$ to $.2692$. Adding
+the clone hurts in four environments and makes no difference in the fifth.
+Plug-in switches in 10 of 25 fits and also loses value on average.
+
+The mean gain for pessimism changes from $+.2211$ to $-.1320$. The gain
+is smaller under reversal in each of the five environments. The paired
+difference averages $.3531$ (descriptive 95\% Student-$t$ interval
+$[.1266,.5795]$ across five environment pairs). The interval for the mean
+gain under reversal alone includes zero (Table~\ref{tab:reversal}).
+
+\section{Implications for evaluating offline selectors}
+An evaluator can report the clone's standalone value and still miss its
+effect on selection. In the reversed design, always taking the clone incurs
+mean regret $.4314$. Giving the pessimistic selector the option to take
+it incurs $.2692$. Omitting it yields $.1372$. These three numbers answer
+different questions about imitation, selection and the original pool.
+
+For offline comparisons, we suggest scoring a common set of policies once,
+then reporting the winner with and without a learned baseline. A common
+regret reference makes the contrast interpretable. When policy values are
+known, reporting switch frequency and value change conditional on a switch
+shows how the gain arises. With only estimated values, uncertainty in that
+second quantity can dominate the comparison. In a one-decision illustration
+using International Stroke Trial outcomes and artificial training selection,
+all four intervals for the change in estimated value include zero
+(Appendix~\ref{app:ist}).
+
+Our sequential experiments with a learned clone cover one tabular family.
+The reward reversal is a deliberate stress test. Separate fixed-policy
+experiments show how the conclusions of a six-policy comparison also vary
+with regularization, horizon and the stages penalized. A second simulator
+illustrates sensitivity to the logging distribution
+(Appendix~\ref{sec:diagnostics}). Together, the results motivate treating
+the candidate set as an explicit part of the experimental design.
+
+\paragraph{Related work.}
+Proxy identification~\cite{miao,tchetgen} underlies proximal off-policy
+evaluation~\cite{bennett}. In confounded POMDPs, P3O~\cite{lu} uses
+coupled confidence regions for bridge functions to compute a pessimistic
+value for each policy, then selects the policy with the highest such
+value. Hong et al.~\cite{hong} adapt
+this idea to reward and transition bridges in a model-based approach.
+Venkatesh and Malikopoulos~\cite{venkatesh} compare bridge estimators in a
+first-step transition recovery experiment. Kuang et al.~\cite{kuang}
+evaluate prespecified policies with a different tabular estimator, while
+Wang et al.~\cite{wang} learn policies through rollouts of a fitted model.
+
+Pace et al.~\cite[Appendix~E]{pace} study how policy performance changes
+with the strength of a penalty for uncertainty due to hidden confounding.
+We hold the fitted model and existing scores fixed and vary which policies
+the selector can choose. This comparison complements work on coverage in
+offline RL~\cite{levine,jin},
+ranking under uncertainty~\cite{yang} and robust improvement relative to a
+baseline~\cite{kalluszhou}.
+
+\paragraph{Conclusion.}
+A single candidate changed both the size of the gap between scoring rules
+and the value of the selected policy. The same procedure for constructing
+that candidate helped across five environments, then hurt in four when
+rewards were reversed. Reporting the displaced policy makes this
+sensitivity visible.
+
+\paragraph{Use of AI tools.}
+Anthropic Claude (Fable and Opus) assisted with research code development.
+OpenAI Codex assisted with code development, experiment execution, source
+checking, and manuscript drafting and revision. Reported results are linked
+to retained outputs and reproducibility checks. The authors take
+responsibility for the manuscript's content.
+
+\begin{thebibliography}{99}
+\raggedright
+\bibitem{hong} M. Hong, Z. Qi, and Y. Xu.
+Model-based Reinforcement Learning for Confounded POMDPs.
+\emph{ICML}, PMLR 235:18668--18710, 2024.
+\url{https://proceedings.mlr.press/v235/hong24d.html}.
+\bibitem{babii} A. Babii and J.-P. Florens.
+Is completeness necessary? Estimation in nonidentified linear models.
+\emph{Econometric Theory}, 41:1284--1321, 2025.
+\url{https://doi.org/10.1017/S0266466625000039}.
+\bibitem{jin} Y. Jin, Z. Yang, and Z. Wang.
+Is Pessimism Provably Efficient for Offline RL?
+\emph{ICML}, PMLR 139:5084--5096, 2021.
+\url{https://proceedings.mlr.press/v139/jin21e.html}.
+\bibitem{miao} W. Miao, Z. Geng, and E. J. Tchetgen Tchetgen.
+Identifying causal effects with proxy variables of an unmeasured confounder.
+\emph{Biometrika}, 105(4):987--993, 2018.
+\url{https://doi.org/10.1093/biomet/asy038}.
+\bibitem{tchetgen} E. J. Tchetgen Tchetgen, A. Ying, Y. Cui, X. Shi, and W. Miao.
+An Introduction to Proximal Causal Inference.
+\emph{Statistical Science}, 39(3):375--390, 2024.
+\url{https://doi.org/10.1214/23-STS911}.
+\bibitem{bennett} A. Bennett and N. Kallus.
+Proximal Reinforcement Learning: Efficient Off-Policy Evaluation in Partially
+Observed Markov Decision Processes.
+\emph{Operations Research}, 72(3):1071--1086, 2024.
+\url{https://doi.org/10.1287/opre.2021.0781}.
+\bibitem{lu} M. Lu, Y. Min, Z. Wang, and Z. Yang.
+Pessimism in the Face of Confounders: Provably Efficient Offline
+Reinforcement Learning in Partially Observable Markov Decision Processes.
+\emph{ICLR}, 2023.
+\url{https://openreview.net/forum?id=PbkBDQ5_UbV}.
+\bibitem{pace} A. Pace, H. Y\`eche, B. Sch\"olkopf, G. R\"atsch, and G. Tennenholtz.
+Delphic Offline Reinforcement Learning under Nonidentifiable Hidden Confounding.
+\emph{ICLR}, 2024.
+\href{https://proceedings.iclr.cc/paper_files/paper/2024/file/0b9ff9baa226af39f86045ecdc173672-Paper-Conference.pdf}{Conference paper}.
+\bibitem{levine} S. Levine, A. Kumar, G. Tucker, and J. Fu.
+Offline Reinforcement Learning: Tutorial, Review, and Perspectives on Open Problems.
+\emph{arXiv:2005.01643}, 2020.
+\url{https://arxiv.org/abs/2005.01643}.
+\bibitem{kumar} A. Kumar, J. Hong, A. Singh, and S. Levine.
+When Should We Prefer Offline Reinforcement Learning over Behavioral Cloning?
+\emph{ICLR}, 2022.
+\url{https://openreview.net/forum?id=AP1MKT37rJ}.
+\bibitem{venkatesh} N. Venkatesh and A. A. Malikopoulos.
+Cross-fitted Proximal Learning for Model-Based Reinforcement Learning.
+\emph{arXiv:2604.05185}, 2026.
+\url{https://arxiv.org/abs/2604.05185}.
+\bibitem{wang} H. Wang, L. Liu, J. Li, Z. Cao, Z. Xu, and J. Liu.
+Trust the Model When It Is Confounded: Model-Based Reinforcement Learning
+for Confounded POMDPs.
+\emph{OpenReview preprint, submitted to ICLR 2026}.
+\url{https://openreview.net/forum?id=UNnHm7Lm4T}.
+\bibitem{kuang} Q. Kuang, J. Wang, F. Zhou, and Z. Qi.
+Breaking the Order Barrier: Off-Policy Evaluation for Confounded POMDPs.
+\emph{Advances in Neural Information Processing Systems}, 38:55207--55254, 2025.
+\url{https://doi.org/10.52202/085713-1656}.
+\bibitem{yang} M. Yang, B. Dai, O. Nachum, G. Tucker, and D. Schuurmans.
+Offline Policy Selection under Uncertainty.
+\emph{AISTATS}, PMLR 151:4376--4396, 2022.
+\url{https://proceedings.mlr.press/v151/yang22a.html}.
+\bibitem{kalluszhou} N. Kallus and A. Zhou.
+Confounding-Robust Policy Improvement.
+\emph{Advances in Neural Information Processing Systems}, 31, 2018.
+\url{https://papers.nips.cc/paper/2018/hash/3a09a524440d44d7f19870070a5ad42f-Abstract.html}.
+\bibitem{istdata} P. Sandercock, M. Niewada, and A. Czlonkowska.
+International Stroke Trial database (version 2). University of Edinburgh,
+Department of Clinical Neurosciences, 2011.
+\url{https://doi.org/10.7488/ds/104}.
+\bibitem{isttrial} International Stroke Trial Collaborative Group.
+The International Stroke Trial (IST): a randomised trial of aspirin,
+subcutaneous heparin, both, or neither among 19,435 patients with acute
+ischaemic stroke. \emph{The Lancet}, 349:1569--1581, 1997.
+\url{https://doi.org/10.1016/S0140-6736(97)04011-7}.
+\end{thebibliography}
+
+\clearpage
+\appendix
+\section{Simulation design and estimation}
+\label{app:design}
+\paragraph{Environments.}
+We use four latent states, six observations, a binary proxy $O_0$, two
+actions and horizon $T=3$. The logging policy is
 $\pi_b(a\mid s)=(1-q)/2+q\mathbf1\{a=s\bmod2\}$ with $q=.9$.
-Emission and control matrices have maximal \emph{possible} rank; the control
-cannot have full row rank in this incomplete configuration.
+The initial environment uses seed 0. For the transfer and reversal
+experiments we use seeds 1 through 5, with a separate draw of the model
+for each seed.
+Emission rows are drawn from a symmetric Dirichlet with parameter .7,
+then 1.5 is added to entry $s\bmod |O|$ and each row is renormalized. Negative
+control rows use the same construction on $|O_0|$ categories and independent
+draws. For each $(a,s)$, the transition row is drawn from a symmetric Dirichlet
+with parameter .8, then 1.2 is added to entry $(s+a)\bmod |S|$ and the row is
+renormalized. For Bernoulli rewards the means are drawn uniformly on $[.15,.85]$, with entry
+$(s,s\bmod2)$ overwritten by .85. The initial latent distribution is drawn
+from a symmetric Dirichlet with parameter 2. The generation order is emissions,
+controls, transitions, rewards, then initial distribution. Values are expected undiscounted sums of the three rewards.
 
-\paragraph{Estimation and calibration.}
-Each simulation generates $N$ trajectories and splits them 70/30 into the two
-estimation stages. Delta-kernel conditional mean embeddings and a quadratic
-stage-2 ridge solve produce reward and dynamic bridges. For schedule C,
-$\lambda_2=N_2^{-1.5}$ and the implementation uses
-$\xi=c/(N_2\hat\sigma_{\mathrm{signal}})$, with an eigengap-based signal
-estimate. At $N=2000$, seed 0, $c$ is chosen to give the first reward block
-a penalty .12 for the fixed \texttt{greedy\_lo} candidate, then held fixed.
-This is heuristic calibration, not a confidence-level guarantee. The reference
-policy and seed used for calibration are disclosed because they affect results.
-
-\paragraph{Policies and optimization.}
-The six stationary observation policies are \texttt{always\_0},
-\texttt{always\_1}, \texttt{uniform}, \texttt{greedy\_lo},
-\texttt{greedy\_hi}, and \texttt{soft}. With
-$\ell_o$ equally spaced from .9 to .1, their action-0 probabilities are
-$1,\allowbreak0,\allowbreak.5,\allowbreak\ell_o,\allowbreak1-\ell_o$,
-and $.5+.5(\ell_o-.5)$, respectively.
-The plug-in and pessimistic selectors share fitted bridges and the empirical
-initial-observation distribution. Coupled pessimism uses at most 30 coordinate
-sweeps, tolerance $10^{-11}$, and three random restarts plus a centre start.
-Exact dynamic programming evaluates each selected observation policy.
-\emph{Selection regret} is relative to the best candidate in the evaluated set,
-not the optimal unrestricted or latent-state policy.
-
-Writing $\mathcal P_6$ for the fixed candidates and
-$\mathcal P_{7,r}=\mathcal P_6\cup\{\hat\pi_{\mathrm{BC},r}\}$ for seed $r$,
-the two selectors maximize their plug-in or heuristic pessimistic scores
-over the specified pool. In the logged-data control every arm, including
-selection restricted to $\mathcal P_6$, is evaluated on the same scale:
+\paragraph{Bridge fit.}
+Randomly split $N$ trajectories into $N_1=\lfloor.7N\rfloor$ and
+$N_2=N-N_1$ for the two estimation stages. At time $t$, write $W_t=(A_t,O_t)$,
+$X_t=(A_t,H_{t-1},O_0)$, $Y_t=(R_t,O_t)$ and
+$Z_t=(O_{t+1},O_t)$. The history $H_{t-1}$ contains preceding observations and
+actions. Reward and dynamic bridges target the conditional probabilities of
+$Y_t$ and $Z_t$, respectively. For training counts $n_1$, the first-stage
+embedding is
 \[
- R_r(\hat\pi)=\max_{\pi\in\mathcal P_{7,r}}V_\star(\pi)
-                 -V_\star(\hat\pi).
+ \hat\mu(w\mid x)=\frac{n_1(w,x)}{n_1(x)+N_1\lambda_1},
+ \qquad \lambda_1=1/N_1.
 \]
-Thus the candidate-addition contrast compares selected true values without
-changing the regret reference within a seed. It measures an intervention on
-the available choices, not an improvement to the bridge estimator.
+Targets use conditional frequency estimates, with marginal fallback when
+$n_1(x)=0$. Such unseen cells have zero embedding and do not contribute a
+design vector. For each second-stage trajectory, an independent index $j_n$
+is drawn uniformly from the reward or dynamic target alphabet. Set
+$\psi_n=\hat\mu(\cdot\mid x_n)\otimes e_{j_n}$ and
+$u_n=\hat p(j_n\mid x_n)$. The primal ridge fit solves
+\[
+ A=\frac1{N_2}\sum_n\psi_n\psi_n^\top,\qquad
+ (A+\lambda_2 I)\hat b=\frac1{N_2}\sum_n\psi_n u_n.
+\]
+The three reward blocks have 144 coefficients each. The two dynamic blocks
+have 432 each. The split permutation and index draws use the estimator's
+simulation seed. The empirical distribution of $O_1$ used in value evaluation
+is computed on all generated trajectories. The learned clone uses only the
+first-stage training split.
 
-Each block solve is exact for the unconstrained ellipsoid. Coordinate descent
-need not find the joint global minimum; agreement between restarts is a
-diagnostic, not a certificate. Nor does a score below ground truth certify
-region coverage. Projection remedies can exclude true bridges and are not
-certified alternatives.
+\paragraph{Width and optimization.}
+For each block and action, form the occupancy-weighted embedding covariance
+$M_aM_a^\top/N_2$. Sort its eigenvalues $d_1\ge\cdots\ge d_6$ and choose
+\[
+ k=\arg\max_{1\le i<6}\frac{\max(d_i,f)}{\max(d_{i+1},f)},
+ \qquad f=10^{-9}\max(d_1,0).
+\]
+If $f=0$, use $k=1$.
+The signal estimate is the minimum over actions of $d_k$.
+For the main comparison,
+$\lambda_2=N_2^{-1.5}$ and $\xi=c/(N_2\hat\sigma_{\rm signal})$, where
+$\hat\sigma_{\rm signal}$ denotes this estimate. We set the local width of
+the first reward block to $.12$ for \texttt{greedy\_lo} in environment 0
+with $N=2000$ and trajectory seed 0. This gives $c=4.151795352832782\times10^{-6}$.
+It is held fixed across sizes and seeds. Nonpositive signal estimates
+make this width undefined in the learned-clone experiments.
+The historical fixed-set and oracle drivers instead floor the signal
+denominator at $10^{-12}$.
+We use a centre start and three random restarts, at most 30 sweeps per
+start and tolerance $10^{-11}$. Reward blocks are updated together at fixed dynamic blocks. We then update the dynamic blocks sequentially with refreshed gradients. Random restarts use
+generator seed 0 for each candidate evaluation. Ties in policy scores are
+broken by the insertion order
+\texttt{greedy\_lo}, \texttt{greedy\_hi}, \texttt{always\_0},
+\texttt{always\_1}, \texttt{uniform}, \texttt{soft}, \texttt{learned\_bc}.
 
-\section{Evidence and the candidate-set intervention}
-\begin{table}[t]
+\paragraph{Candidates.}
+For observations $o=1,\ldots,6$, let $\ell_o$ decrease linearly from $.9$
+to $.1$. In the order above, the first six policies choose action 0 with
+probabilities $\ell_o$, $1-\ell_o$, $1$, $0$, $.5$ and $.5+.5(\ell_o-.5)$.
+
+With first-stage training counts $n_1(o,a)$, the learned policy is
+\[
+ \hat\pi_{\mathrm{BC}}(a\mid o)
+ =\frac{n_1(o,a)+.5}{\sum_{a'}n_1(o,a')+1}.
+\]
+It is reused at every stage. For each seed, true candidate values are computed
+by backward dynamic programming from simulator primitives, used only for
+evaluation. 
+\section{Regret and score comparisons}
+\label{app:results}
+For each fit $r$, let $\mathcal P_6$ contain the fixed policies and let
+$\mathcal P_{7,r}$ include the learned clone. We report
+$R_{\mathcal P}(\pi)=\max_{\rho\in\mathcal P}V(\rho)-V(\pi)$.
+Table~\ref{tab:fixed} uses $\mathcal P_6$ throughout. For every comparison
+that adds the learned clone we use $\mathcal P_{7,r}$ for both choices.
+This changes the regret level of a six-policy choice by the improvement
+in the best available policy. It leaves the gap between selectors unchanged.
+
+\paragraph{Initial environment.}
+We reuse trajectory seeds 0 through 19 at each sample size, with 80 fits
+in total. For a quantity $x$, the reported Monte Carlo summary is
+$\bar x\pm t_{.975,n-1}s_x/\sqrt{n}$ with sample standard deviation $s_x$
+and $n=20$ here. We form paired contrasts before averaging.
+\begin{table}[!ht]
 \centering\footnotesize
-\caption{Schedule C: mean regret $\pm$ 95\% Student-$t$ Monte Carlo
-half-interval over 20 trajectory seeds in one fixed environment. Regret is
-relative to the best of the six fixed candidates; the last column uses
-within-seed differences. Intervals are descriptive, not coverage guarantees.}
+\caption{Six fixed policies in the initial environment. The last column subtracts plug-in regret from pessimistic regret within each fit.}
 \begin{tabular}{rrrr}\toprule
 $N$ & pessimistic & plug-in & paired difference\\\midrule
 2,000 & $.09517\pm.02080$ & $.08937\pm.02072$ & $.00581\pm.02214$\\
@@ -296,73 +416,11 @@ $N$ & pessimistic & plug-in & paired difference\\\midrule
 128,000 & $.18044\pm.00000$ & $.00000\pm.00000$ & $.18044\pm.00000$\\\bottomrule
 \end{tabular}\label{tab:fixed}
 \end{table}
-Table~\ref{tab:fixed} isolates the selection layer on shared estimates.
-At the largest sample size, every one of the 20 stored runs selects
-\texttt{uniform} pessimistically and \texttt{always\_1} by plug-in.
-Zero dispersion across these runs does not prove correctness or establish
-generalization across environments. The experiment varies trajectory seeds
-while holding the environment fixed.
-The smallest-sample paired difference is not separated from zero by this
-interval approximation. Table~\ref{tab:fixed} recomputes these summaries
-from the stored selections, using sample standard deviations.
-
-\paragraph{Oracle candidate addition.}
-The existing seventh candidate is computed from known simulator primitives:
-\begin{equation}
- \pi_{\mathrm{oracle\text{-}BC}}(a\mid o)
- =\sum_s\frac{p_1(s)E(s,o)}{\sum_{s'}p_1(s')E(s',o)}\pi_b(a\mid s).
-\end{equation}
-It is the population stage-1 observation-marginal logger, reused as a
-stationary policy. It is not a finite-data baseline learned from the logs.
-It slightly exceeds the best original candidate's true value, by .000926.
-With it included, stored pessimistic mean regret is zero at the first three
-sample sizes and $\OracleBCAtLarge$ at $N=128000$, with a reported normal
-interval half-width .0318. The modal selection is the oracle clone at every
-sample size. These intervals used population-standard-deviation normalization
-and are descriptive Monte Carlo summaries, not calibrated confidence statements
-about a new environment. Raw selections were not retained for this legacy run,
-so a paired uncertainty analysis cannot be recovered from its means alone.
-This is a legacy diagnostic: its generator is supplied, but it was not rerun
-as part of the fresh 80-fit logged-data release verification.
-
-The fixed-set result is not universal. Adding this candidate reduces the
-largest-sample mean about fivefold and changes the reference optimum.
-It does not show that similarity to a logger guarantees high value. This
-reward design makes the action preferred by the logger high-reward.
-
-\paragraph{Logged-data control.}
-The new reproduction driver estimates a stationary clone from only stage-1
-training-split pairs $(O_1,A_1)$ using .5 pseudocounts per action. It requires no
-latent states, emissions or true behaviour probabilities. It records every
-seed's selected policy, exact value, score and restart gap, reports a common
-augmented-set reference across selectors, and uses paired differences with
-Student-$t$ Monte Carlo intervals. Table~\ref{tab:learned} gives the completed
-20-seed reproduction. At $N=128000$, adding the learned candidate changes full
-selection regret from $.1814$ to $\LearnedPessAtLarge$ on the \emph{same}
-augmented reference. The paired difference between full and plug-in selection
-is $.03630\pm.03486$. The pessimistic selector chooses \texttt{uniform} in
-4 of 20 runs and the learned clone in the other 16. The maximum restart
-gap over all 560 candidate evaluations is $\MaximumRestartGap$ (rounded);
-small gaps still do not
-certify global optimality.
-An additional optimizer-budget check recomputes all seven candidate scores
-for the 20 original largest-$N$ fits using 30 restarts and 150 sweeps.
-It changes no selected policy; the largest absolute score change is
-$1.136\times10^{-9}$. This reduces concern about this particular budget,
-without certifying the global minimum or confidence-region coverage.
-The within-seed reduction from adding the candidate is
-$\CandidateGainAtLarge\pm\CandidateGainHalfInterval$ under the same
-Student-$t$ summary. This directly quantifies the candidate-set intervention;
-its uncertainty is conditional on this fixed environment and calibration.
-
-\begin{table}[t]
+\begin{table}[!ht]
 \centering\small
-\caption{New logged-data reproduction: mean candidate-relative regret and
-95\% Student-$t$ Monte Carlo half-intervals across 20 trajectory seeds in one
-fixed environment. Every arm uses the same per-seed augmented optimum.
-Negative interval endpoints, where present, are approximation artifacts.}
+\caption{Regret with the learned clone in the pool, relative to the best of seven policies. The final column always selects the clone.}
 \begin{tabular}{rrrr}\toprule
-$N$ & full, learned candidate & plug-in, learned candidate & clone alone\\\midrule
+$N$ & Pessimistic, seven & Plug-in, seven & Clone alone\\\midrule
 2,000 & $.00297\pm.00179$ & $.00297\pm.00179$ & $.00297\pm.00179$\\
 8,000 & $.00140\pm.00084$ & $.00130\pm.00085$ & $.00140\pm.00084$\\
 32,000 & $.00057\pm.00047$ & $.00057\pm.00047$ & $.00057\pm.00047$\\
@@ -370,28 +428,41 @@ $N$ & full, learned candidate & plug-in, learned candidate & clone alone\\\midru
 \end{tabular}\label{tab:learned}
 \end{table}
 
-The practical control reproduces the candidate-set sensitivity of the oracle
-diagnostic. It also shows that cloning alone is competitive in this
-construction. We do not infer that the modest residual difference is stable
-across other latent environments or candidate-generation schemes. The intervals
-describe trajectory randomness conditional on environment seed 0; they have no
-simultaneous coverage guarantee across all reported sample sizes.
+At 128,000 trajectories the six-policy choices have regrets
+$\PessAtLarge$ and $\PluginAtLarge$ on the six-policy reference. With
+the seven-policy reference the initial pessimistic regret is $.1814$.
+After adding the clone, regret is $\LearnedPessAtLarge$ for pessimism
+and $\LearnedPluginAtLarge$ for plug-in. Their paired gap is
+$.03630\pm.03486$. The paired gain for pessimism is
+$\CandidateGainAtLarge\pm\CandidateGainHalfInterval$.
 
-\subsection{Transferred calibration on new environments}
-We next freeze the original multiplier, without fitting or selecting it on any
-new environment. Environment seeds $1,\ldots,5$ use the same generator,
-dimensions, $q=.9$ and $T=3$; trajectory seeds $20,\ldots,29$ are disjoint
-from the original seeds. We run $N\in\{8000,128000\}$, yielding 100 new
-fits and 700 scored candidates. Each within-seed contrast retains identical
-fits and the augmented regret reference. Exact backward evaluation is checked
-against independent forward latent-state propagation.
+\paragraph{What changes the ranking?}
+Write $D(\pi)=s_{\rm plug}(\pi)-s_{\rm pess}(\pi)$ for the score
+decrement. Across the 20 largest fits the uniform and constant-action-1
+policies have mean plug-in scores $1.95550$ and $2.17725$ and mean
+pessimistic scores $.46964$ and $.10208$. The mean difference
+$D(\mathrm{constant})-D(\mathrm{uniform})$ is $.58931$.
 
-\begin{table}[t]
+\paragraph{Oracle comparison.}
+An earlier diagnostic used the population clone
+\[
+\pi_{\rm oracle}(a\mid o)=
+\frac{\sum_s p_1(s)E(s,o)\pi_b(a\mid s)}{\sum_s p_1(s)E(s,o)}.
+\]
+It beats the best fixed policy by $.000926$. Pessimistic regret with
+this candidate was zero at the first three sample sizes and
+$\OracleBCAtLarge$ at the largest. Only aggregate summaries survive for
+this diagnostic. All paired candidate comparisons use the learned clone.
+
+\paragraph{Transfer and reversal.}
+The five new environments use trajectory seeds 20--29 for each of two
+sample sizes (100 fits). Reversal uses seeds 30--34 at $N=128000$ (25
+fits). We first average within each environment and use $n=5$ environment
+means for the descriptive intervals. Forward propagation of the latent
+distribution checks the backward value calculation.
+\begin{table}[!ht]
 \centering\small
-\caption{Transferred calibration: mean regret $\pm$ descriptive 95\%
-Student-$t$ half-interval across five environment means (10 trajectory
-seeds per environment). These are five environment units, not 50 independent
-environments. Candidate gain is the paired six-minus-augmented regret.}
+\caption{Original rewards in the five new environments. Gain is the reduction in pessimistic regret from adding the clone.}
 \begin{tabular}{rrr}\toprule
 Quantity & $N=8000$ & $N=128000$\\\midrule
 Pessimistic, six & $.21087\pm.10790$ & $.26069\pm.07892$\\
@@ -401,33 +472,9 @@ Clone alone & $.03245\pm.09008$ & $.03265\pm.09066$\\
 Candidate gain & $.16925\pm.16136$ & $.22109\pm.12082$\\\bottomrule
 \end{tabular}\label{tab:transfer}
 \end{table}
-
-At $N=128000$, the candidate improves mean pessimistic selection in all five
-new environments. At $N=8000$ it helps in four and harms in one: in
-environment 4 mean regret increases from $.15653$ to $.16223$.
-Thus the added candidate is not a monotone improvement, consistent with
-Eq.~\eqref{eq:addition}. At the larger $N$, environment 4 has clone and
-plug-in regret $.16327$; nearly perfect plug-in performance in environment 0
-is not replicated across the generator. The across-environment paired
-pessimistic-minus-plug-in difference is $.00696\pm.01205$ and is not
-separated from zero by this approximation. We therefore emphasize candidate
-sensitivity rather than a universal superiority ranking of selectors.
-
-\subsection{Reward-reversal stress control}
-The original generator makes the logger's preferred action high-reward,
-which can favor cloning. Before inspecting this control's outcomes, we fix
-the following intervention: in each new environment $1,\ldots,5$, exchange
-the two action columns of the reward-mean matrix, keeping the emissions,
-transitions, logger, horizon and original calibration unchanged. This is a
-different reward design, not a change to the logged action mechanism.
-We use fresh trajectory seeds $30,\ldots,34$ at $N=128000$ (25 new fits).
-Each arm still uses common fits and the same augmented regret reference.
-
-\begin{table}[t]
+\begin{table}[!ht]
 \centering\small
-\caption{Reward reversal, $N=128000$: descriptive summaries over five
-environment means, each with five trajectory seeds. Candidate gain is
-six-minus-augmented regret; negative values indicate harm.}
+\caption{Reversed rewards in the same five environments at $N=128000$. A negative gain indicates lower value after adding the clone.}
 \begin{tabular}{rr}\toprule
 Quantity & Mean $\pm$ Student-$t$ half-interval\\\midrule
 Pessimistic, six & $.13718\pm.19219$\\
@@ -437,40 +484,9 @@ Clone alone & $.43142\pm.15260$\\
 Candidate gain & $-.13197\pm.13595$\\\bottomrule
 \end{tabular}\label{tab:reversal}
 \end{table}
-
-Adding the clone increases mean pessimistic regret in four environments and
-leaves it unchanged in one. The mean increase is $.13197$; its wide interval
-includes zero, so we do not claim a population-level sign. Clone-only regret
-is $.43142$, showing why cloning is a poor default in this stress design.
-Together the two interventions support candidate-set sensitivity in both
-directions, not a claim that adding a logged-data clone reliably repairs
-pessimistic selection. The reversed-reward case is a deliberately constructed
-stress control rather than a naturally occurring clinical or robotic benchmark.
-
-\subsection{Candidate addition across scoring rules}
-Table~\ref{tab:paired-scoring} compares the two selectors on the same
-intervention. For each fitted dataset, gain is regret with six candidates
-minus regret after adding the clone, evaluated against the common augmented
-reference. We pair the gains across scoring rules before taking their
-difference. In the original environment, the large gain is specific to the
-pessimistic selector. In transfer, both selectors benefit on average; under
-reward reversal, both are harmed on average. In these two designs, the
-intervals on the difference include zero. At $N=128000$, the clone improves
-on the pessimistic six-policy choice in true value on all 50 transfer fits,
-and is selected on 48. Under reversal, it has lower true value than that
-choice on all 25 fits, but is still selected on 13.
-
-Across the 205 fits in these three designs, the selected pessimistic
-candidate's minimum score over recorded restarts exceeds every competitor's
-maximum recorded score in both candidate sets (410 rankings). The smallest
-such margin is $0.000376$. This checks the observed restart endpoints only.
-
 \begin{table}[!ht]
 \centering \small
-\caption{Paired regret gains from adding the logged-data clone (larger is
-better). Entries give the mean and descriptive 95\% Student-$t$ half-interval.
-Units are trajectory seeds in the original environment and environment means
-in the other rows. The last column pairs the two gains within each unit.}
+\caption{Gains from adding the clone. The difference is pessimistic gain minus plug-in gain, paired by trajectory seed in the first row and by environment elsewhere.}
 \label{tab:paired-scoring}
 \begin{tabular}{lrrccc}
 \toprule
@@ -486,15 +502,33 @@ Reward reversal & 128,000 & 5 & $-0.1320\pm 0.1359$ & $-0.1009\pm 0.1440$ & $-0.
 \end{tabular}
 \end{table}
 
-\subsection{A real-outcome stroke-trial boundary case}
-To examine medical relevance without inventing patient counterfactuals, we
-add a single-decision ($T=1$) illustration using the public corrected version
-2 of the International Stroke Trial (IST)~\cite{istdata,isttrial}.
-Artificial training selection and held-out IST evaluation have precedent in
-Kallus and Zhou~\cite{kalluszhou}; our treatment, endpoint and proxy construction differ.
+For the reward contrast in the main text, we subtract the reversed gain
+from the original gain within each environment. Pairing is by environment
+because the two designs use different trajectory seeds. At $N=8000$, even
+the original reward design yields one exception. In environment 4,
+pessimistic regret rises from $.15653$ to $.16223$ after adding the clone.
+At $N=128000$ the mean augmented pessimistic-minus-plug-in regret in the
+five environments is $.00696\pm.01205$.
+
+\paragraph{Optimization checks.}
+The maximum observed restart score range over 560 candidate evaluations
+in the initial environment is $\MaximumRestartGap$. Increasing the budget
+to 30 restarts and 150 sweeps for the largest 20 fits changes no selection
+and moves scores by at most $1.136\times10^{-9}$. Across all 205 fits, for
+each of the two pools, the winner's lowest observed score exceeds every
+competitor's highest observed score. The smallest margin across those
+410 comparisons is $.000376$. This checks the recorded starts and leaves
+global optimality open.
+
+\section{A one-decision illustration with stroke-trial outcomes}
+\label{app:ist}
+The International Stroke Trial (IST) supplies observed outcomes for a
+semi-synthetic selection experiment~\cite{istdata,isttrial}. As in
+Kallus and Zhou~\cite{kalluszhou}, training selection is artificial and
+evaluation uses held-out trial participants.
 Of 19,435 patients, 19,433 have ascertained 14-day vital status
 (\texttt{SET14D}=1). We use randomized aspirin \emph{assignment}
-(\texttt{RXASP}), not received treatment or compliance; the binary reward is
+(\texttt{RXASP}). The binary reward is
 14-day survival ($1-\mathrm{ID14}$). The estimand averages over the factorial
 heparin coassignment. No post-randomization diagnosis or adherence exclusion
 is made. The two unknown outcomes are excluded and reported.
@@ -506,9 +540,8 @@ indicator $U=\mathbf1\{\mathrm{age}\ge75\}$ from the policy learner and
 generate $O_0=U\mathbin{\mathrm{XOR}}\mathrm{Bernoulli}(.2)$ with independent
 noise. This is an \emph{artificial proxy}, not an established clinical negative
 control. In the selection-biased training condition, a patient is retained
-with probability .8 if assigned action equals $U$, and .2 otherwise; outcome
-is not used in retention. An unfiltered-training control is also fitted.
-We use 20 training perturbations (seeds 100--119), yielding 40 fits; these
+with probability .8 if assigned action equals $U$, and .2 otherwise. Retention uses only assignment and the age indicator. An unfiltered-training control is also fitted.
+We use 20 training perturbations (seeds 100--119), yielding 40 fits. These
 reuse patients and are not independent clinical replications. Between 4,776
 and 4,910 patients remain in each selection-biased fit.
 
@@ -516,7 +549,7 @@ The same six stylized computational policies and a training-split clone are
 scored with $T=1$ bridges and the original fixed multiplier. The initial
 observation marginal comes from \emph{unfiltered training} covariates, preserving
 the target population rather than the retained population. The one-block
-ellipsoid minimum is exact here; no coupled optimizer is needed. Clinical
+ellipsoid minimum is exact here. Clinical
 bridge validity and completeness are not established. The policies are not
 proposed clinical treatment rules.
 
@@ -529,18 +562,15 @@ on untouched trial patients. For a policy $\pi$, the working reference is
 For a comparison, paired patient contributions replace $\pi$ by
 $\pi_{\rm augmented}-\pi_{\rm six}$. We report their mean and normal
 half-interval $1.96s/\sqrt{9717}$, conditional on fitted policies and weights.
-IST used minimisation in randomization~\cite{isttrial}; equal marginal
+IST used minimisation in randomization~\cite{isttrial}. Equal marginal
 allocation does not establish a known individual propensity of .5.
 Thus $g(1\mid X)=.5$ is explicitly a working equal-allocation reference.
 A sensitivity analysis estimates propensity from unfiltered training only,
 using 90 baseline strata (age band, consciousness, stroke subtype and sex),
 Beta$(1,1)$ smoothing and clipping to $[.1,.9]$. Neither reference supplies
 exact counterfactual truth or a design-certified causal regret estimate.
-
-\begin{table}[t]\centering\small
-\caption{IST: paired held-out value change from candidate addition; positive
-means a larger estimated 14-day survival assignment value. Half-intervals
-condition on the fitted 20-policy mixture, not 20 independent patient samples.}
+\begin{table}[!ht]\centering\small
+\caption{Change in estimated 14-day survival value after adding the clone to the pessimistic selector. Intervals condition on the fitted policy mixtures and evaluation weights.}
 \begin{tabular}{llr}\toprule
 Training & Evaluation weight & Value change $\pm$ half-interval\\\midrule
 Unfiltered & Working .5 & $.000052\pm.000106$\\
@@ -550,14 +580,12 @@ Selection-biased & Baseline sensitivity & $-.000283\pm.001360$\\\bottomrule
 \end{tabular}\label{tab:ist}
 \end{table}
 
-All intervals in Table~\ref{tab:ist} include zero. The tiny unfiltered contrast
-changes sign under propensity sensitivity; no medical value improvement is
-resolved. The maximum inverse observed propensity is 6 in the sensitivity
-analysis. At working weight .5, the two excluded outcomes can change a
-full-cohort paired mean by up to $2(2)/19435\simeq.000206$, also material
-relative to these contrasts. This is real patient-outcome evidence for a
-controlled \emph{semi-synthetic} selection-bias test, not validation of sequential
-clinical RL, naturally available proxies, or treatment effectiveness.
+All four intervals include zero. The maximum inverse observed propensity
+is 6 in the sensitivity analysis. At working weight $.5$, the two unknown
+outcomes could shift a full-cohort paired mean by as much as
+$4/19435\simeq.000206$. The intervals exclude uncertainty from training
+and adaptive randomization. This exercise cannot establish clinical
+efficacy or validate sequential decisions.
 
 \section{Additional diagnostics with fixed candidate sets}
 \label{sec:diagnostics}
@@ -675,250 +703,156 @@ $-4$ & $0.727$ & $0.000$ & $0.000$ & $0.486$ \\
 \end{tabular}
 \end{table}
 
-\section{Limitations and practical implications}
-The sequential evidence comes from two synthetic generators, and the
-candidate-addition experiments use one tabular family. Hand-chosen policies,
-seed-0 calibration, an incomplete instrument in the main design, omission of
-the bounded bridge class, and an uncertified joint optimizer all limit
-interpretation. The fixed-candidate diagnostics were selected from past runs
-and should be interpreted as exploratory. No claim is made about global
-optimal policy regret, deployment safety, or a pre-fit test usable without
-access to latent primitives.
+\section{Why policy comparisons depend on relative error}
+\label{app:geometry}
+\paragraph{Changing the pool.}
+Equation~\eqref{eq:switch} uses simulator values. The following identity
+shows how a higher score can accompany a lower value. It applies to any
+nested pair of finite pools.
+\begin{proposition}[Candidate addition and relative score error]
+Fix true values $V$ and finite scores $s$ on nonempty finite candidate pools
+$\mathcal P\subseteq\mathcal Q$, keeping each existing candidate's score
+unchanged. Let $i\in\arg\max_{\mathcal P}s$ and
+$j\in\arg\max_{\mathcal Q}s$, and define
+$e(\pi)=s(\pi)-V(\pi)$ and
+$R_{\mathcal Q}(\pi)=\max_{\rho\in\mathcal Q}V(\rho)-V(\pi)$.
+Then
+\begin{equation}
+\begin{aligned}
+R_{\mathcal Q}(i)-R_{\mathcal Q}(j)
+ &=s(j)-s(i)+e(i)-e(j)\\
+ &\ge-\bigl(\max_{\mathcal Q}e-\min_{\mathcal Q}e\bigr).
+\end{aligned}\label{eq:addition}
+\end{equation}
+If $|e|\le\epsilon$, candidate addition can worsen regret by at most
+$2\epsilon$. If all scores are valid lower bounds, the possible harm is at
+most $V(i)-s(i)$, but need not be zero.
+\end{proposition}
+\begin{proof}
+The common regret reference cancels, and substituting $V=s-e$ gives the
+identity. Nested maximization implies $s(j)\ge s(i)$, giving the inequality.
+For lower scores, let $a=V-s\ge0$. Then
+$V(i)-V(j)=s(i)-s(j)+a(i)-a(j)\le a(i)$.
+\end{proof}
 
-History length alone does not guarantee identification; transition and proxy
-rank conditions still matter. Neither marginal-width diagnostics nor small
-restart gaps establish policy-ordering or coverage guarantees. The exact
-feasible class, calibration and joint optimization must be assessed together.
+For example, a candidate with $(V,s)=(.8,.1)$ loses to a new one with
+$(V,s)=(.3,.2)$. Both scores are lower bounds. The old policy's larger
+underestimate reverses their ordering.
 
-For an interpretable comparison, the useful checks are operational: disclose the exact
-feasible class and calibration; compare policies on identical fits; include a
-clone learned from logged data; retain per-seed selections; and report when
-the signal-width denominator vanishes. These checks narrow a negative result
-into an interpretable case study.
-The IST illustration broadens the data source but is only $T=1$, has constructed
-selection and proxy channels, and gives estimated trial-reference values with
-working weighting assumptions. Its normal intervals omit training and adaptive
-randomization uncertainty. It cannot resolve the sequential study's
-identification, clinical transportability or confidence-calibration limits.
+\paragraph{Uncertainty in a single bridge.}
+Regularized estimation with incomplete information can leave directions
+unidentified~\cite{babii}. We examine the contribution of one such
+subspace and its effect on a comparison.
+Freeze every bridge block except one. Its empirical regularized loss has
+quadratic difference $(b-\hat b)^\top H(b-\hat b)$, where
+$H=A+\lambda I$, $A\succeq0$, $\lambda>0$, and radius $\xi\ge0$.
+We write $\lVert g\rVert_{H^{-1}}=\sqrt{g^\top H^{-1}g}$.
+The corresponding ellipsoid is
+\begin{equation}
+ C_\xi=\{b:(b-\hat b)^\top H(b-\hat b)\le\xi\}.
+\end{equation}
+For the blockwise linear functional $V_g(b)=g^\top b$, its exact minimum is
+$g^\top\hat b-W_g$, with $W_g=\sqrt{\xi}\|g\|_{H^{-1}}$.
+Let $\mathcal N=\ker A$, with orthogonal projector $\Pn$.
 
-\section{Conclusion}
-A calibrated, class-free proximal pessimism implementation selects worse
-candidates as data increases in the original incomplete tabular design.
-Adding a logged-data clone improves pessimistic selection in five new
-environments at the larger sample size, but harms it in four of five
-reward-reversal environments. The paired comparisons show that the
-intervention also affects plug-in selection. On fixed candidate sets, the
-ridge schedule, horizon, stages penalized and logger each affect the scoring
-comparison. These results motivate reporting matched policy rankings across
-candidate sets and scoring settings. The real-outcome IST boundary case
-resolves no survival-value improvement.
-
-\paragraph{Use of AI tools.}
-Anthropic Claude (Fable and Opus) assisted with research code development.
-OpenAI Codex assisted with code development, experiment execution, source
-checking, and manuscript drafting and revision. Reported results are linked
-to retained outputs and reproducibility checks. The authors take
-responsibility for the manuscript's content.
-
-\begin{thebibliography}{99}
-\raggedright
-\bibitem{hong} M. Hong, Z. Qi, and Y. Xu.
-Model-based Reinforcement Learning for Confounded POMDPs.
-\emph{ICML}, PMLR 235:18668--18710, 2024.
-\url{https://proceedings.mlr.press/v235/hong24d.html}.
-\bibitem{babii} A. Babii and J.-P. Florens.
-Is completeness necessary? Estimation in nonidentified linear models.
-\emph{Econometric Theory}, 41:1284--1321, 2025.
-\url{https://doi.org/10.1017/S0266466625000039}.
-\bibitem{jin} Y. Jin, Z. Yang, and Z. Wang.
-Is Pessimism Provably Efficient for Offline RL?
-\emph{ICML}, PMLR 139:5084--5096, 2021.
-\url{https://proceedings.mlr.press/v139/jin21e.html}.
-\bibitem{miao} W. Miao, Z. Geng, and E. J. Tchetgen Tchetgen.
-Identifying causal effects with proxy variables of an unmeasured confounder.
-\emph{Biometrika}, 105(4):987--993, 2018.
-\url{https://doi.org/10.1093/biomet/asy038}.
-\bibitem{tchetgen} E. J. Tchetgen Tchetgen, A. Ying, Y. Cui, X. Shi, and W. Miao.
-An Introduction to Proximal Causal Learning.
-\emph{arXiv:2009.10982}, 2020.
-\url{https://arxiv.org/abs/2009.10982}.
-\bibitem{bennett} A. Bennett and N. Kallus.
-Proximal Reinforcement Learning: Efficient Off-Policy Evaluation in Partially
-Observed Markov Decision Processes.
-\emph{Operations Research}, 72(3):1071--1086, 2024.
-\url{https://doi.org/10.1287/opre.2021.0781}.
-\bibitem{levine} S. Levine, A. Kumar, G. Tucker, and J. Fu.
-Offline Reinforcement Learning: Tutorial, Review, and Perspectives on Open Problems.
-\emph{arXiv:2005.01643}, 2020.
-\url{https://arxiv.org/abs/2005.01643}.
-\bibitem{kumar} A. Kumar, J. Hong, A. Singh, and S. Levine.
-When Should We Prefer Offline Reinforcement Learning over Behavioral Cloning?
-\emph{ICLR}, 2022.
-\url{https://openreview.net/forum?id=AP1MKT37rJ}.
-\bibitem{venkatesh} N. Venkatesh and A. A. Malikopoulos.
-Cross-fitted Proximal Learning for Model-Based Reinforcement Learning.
-\emph{arXiv:2604.05185}, 2026.
-\url{https://arxiv.org/abs/2604.05185}.
-\bibitem{wang} H. Wang, L. Liu, J. Li, Z. Cao, Z. Xu, and J. Liu.
-Trust the Model When It Is Confounded: Model-Based Reinforcement Learning
-for Confounded POMDPs.
-\emph{OpenReview preprint, submitted to ICLR 2026}.
-\url{https://openreview.net/forum?id=UNnHm7Lm4T}.
-\bibitem{kuang} Q. Kuang, J. Wang, F. Zhou, and Z. Qi.
-Breaking the Order Barrier: Off-Policy Evaluation for Confounded POMDPs.
-\emph{Advances in Neural Information Processing Systems}, 38:55207--55254, 2025.
-\url{https://doi.org/10.52202/085713-1656}.
-\bibitem{yang} M. Yang, B. Dai, O. Nachum, G. Tucker, and D. Schuurmans.
-Offline Policy Selection under Uncertainty.
-\emph{AISTATS}, PMLR 151:4376--4396, 2022.
-\url{https://proceedings.mlr.press/v151/yang22a.html}.
-\bibitem{kalluszhou} N. Kallus and A. Zhou.
-Confounding-Robust Policy Improvement.
-\emph{Advances in Neural Information Processing Systems}, 31, 2018.
-\url{https://papers.nips.cc/paper/2018/hash/3a09a524440d44d7f19870070a5ad42f-Abstract.html}.
-\bibitem{istdata} P. Sandercock, M. Niewada, and A. Czlonkowska.
-International Stroke Trial database (version 2). University of Edinburgh,
-Department of Clinical Neurosciences, 2011.
-\url{https://doi.org/10.7488/ds/104}.
-\bibitem{isttrial} International Stroke Trial Collaborative Group.
-The International Stroke Trial (IST): a randomised trial of aspirin,
-subcutaneous heparin, both, or neither among 19,435 patients with acute
-ischaemic stroke. \emph{The Lancet}, 349:1569--1581, 1997.
-\url{https://doi.org/10.1016/S0140-6736(97)04011-7}.
-\end{thebibliography}
-
-\appendix
-\section{Reproduction details}
-\label{app:reproduction}
-\paragraph{Random environment construction.}
-All primitives are generated once with NumPy's default random generator at
-seed 0. Emission rows are drawn from a symmetric Dirichlet with parameter .7,
-then 1.5 is added to entry $s\bmod |O|$ and each row is renormalized. Negative
-control rows use the same construction on $|O_0|$ categories and independent
-draws. For each $(a,s)$, the transition row is drawn from a symmetric Dirichlet
-with parameter .8, then 1.2 is added to entry $(s+a)\bmod |S|$ and the row is
-renormalized. Reward means are drawn uniformly on $[.15,.85]$, with entry
-$(s,s\bmod2)$ overwritten by .85. The initial latent distribution is drawn
-from a symmetric Dirichlet with parameter 2. The generation order is emissions,
-controls, transitions, rewards, then initial distribution. There is no discount:
-values are expected sums of the three rewards.
-
-\paragraph{Bridge fit.}
-At stage $t$, write $W_t=(A_t,O_t)$,
-$X_t=(A_t,H_{t-1},O_0)$, $Y_t=(R_t,O_t)$ and
-$Z_t=(O_{t+1},O_t)$. The history $H_{t-1}$ contains preceding observations and
-actions. Reward and dynamic bridges target the conditional probabilities of
-$Y_t$ and $Z_t$, respectively. For training counts $n_1$, the first-stage
-embedding is
+\begin{proposition}[An ellipsoid width requirement]
+If $\Pn\hat b=0$ and $b_\star\in C_\xi$, then
+\begin{equation}
+ W_g\ge\|\Pn b_\star\|\,\|\Pn g\|.
+ \label{eq:floor}
+\end{equation}
+\end{proposition}
+\begin{proof}
+Define the absolute null-space norms
+$\beta=\lVert\Pn b_\star\rVert_2$ and
+$\beta_g=\lVert\Pn g\rVert_2$.
+Because $A\succeq0$ and $\Pn\hat b=0$, coverage implies
 \[
- \hat\mu(w\mid x)=\frac{n_1(w,x)}{n_1(x)+N_1\lambda_1},
- \qquad \lambda_1=1/N_1.
+ \xi\ge(b_\star-\hat b)^\top H(b_\star-\hat b)
+ \ge\lambda\beta^2.
 \]
-Targets use conditional frequency estimates, with marginal fallback when
-$n_1(x)=0$. Such unseen cells have zero embedding and do not contribute a
-design vector. For each second-stage trajectory, an independent index $j_n$
-is drawn uniformly from the reward or dynamic target alphabet. Set
-$\psi_n=\hat\mu(\cdot\mid x_n)\otimes e_{j_n}$ and
-$u_n=\hat p(j_n\mid x_n)$. The primal ridge fit solves
-\[
- A=\frac1{N_2}\sum_n\psi_n\psi_n^\top,\qquad
- (A+\lambda_2 I)\hat b=\frac1{N_2}\sum_n\psi_n u_n.
-\]
-The three reward blocks have 144 coefficients each; the two dynamic blocks
-have 432 each. The split permutation and index draws use the estimator's
-simulation seed. The empirical distribution of $O_1$ used in value evaluation
-is computed on all generated trajectories; the learned clone uses only the
-first-stage training split.
+On $\mathcal N$, $H$ acts as $\lambda I$. On its orthogonal complement,
+$H^{-1}$ is positive definite. Hence
+$g^\top H^{-1}g\ge\beta_g^2/\lambda$. Therefore
+\begin{equation*}
+ \begin{aligned}
+ W_g&=\sqrt{\xi\,g^\top H^{-1}g}\\
+    &\ge\sqrt{(\lambda\beta^2)(\beta_g^2/\lambda)}
+     =\beta\beta_g.
+ \end{aligned}
+\end{equation*}
+\end{proof}
 
-\paragraph{Width and optimization.}
-For each block and action, form the occupancy-weighted embedding covariance
-$M_aM_a^\top/N_2$. Sort its eigenvalues $d_1\ge\cdots\ge d_6$ and choose
-\[
- k=\arg\max_{1\le i<6}\frac{\max(d_i,f)}{\max(d_{i+1},f)},
- \qquad f=10^{-9}\max(d_1,0).
-\]
-If $f=0$, use $k=1$.
-The signal estimate is the minimum over actions of $d_k$.
-For the reported runs the multiplier is $c=4.151795352832782\times10^{-6}$.
-It is held fixed across sizes and seeds; zero or negative signal estimates
-make this width undefined in the logged-data and new sensitivity drivers.
-The historical fixed-set and oracle drivers instead floor the signal
-denominator at $10^{-12}$; their degenerate-signal handling must not be
-interpreted as valid confidence calibration.
-Reward blocks are updated together at fixed dynamic blocks; dynamic blocks
-are then updated sequentially with refreshed gradients. Random restarts use
-generator seed 0 for each candidate evaluation. Ties in policy scores are
-broken by the insertion order
-\texttt{greedy\_lo}, \texttt{greedy\_hi}, \texttt{always\_0},
-\texttt{always\_1}, \texttt{uniform}, \texttt{soft}, \texttt{learned\_bc}.
+This concerns the \emph{full ellipsoid} and one linear block. Intersecting it
+with a bridge class changes the support function and can reduce the width.
+A null space forced by the stage-1 instrument alphabet need not persist in
+later empirical blocks with many history cells. Population and empirical null
+spaces must be analyzed separately. A dimension bound fixes neither the
+orientation of an empirical null nor the leakage of a changing gradient.
 
-\paragraph{Clone and uncertainty summaries.}
-With first-stage training counts $n_1(o,a)$, the learned policy is
-\[
- \hat\pi_{\mathrm{BC}}(a\mid o)
- =\frac{n_1(o,a)+.5}{\sum_{a'}n_1(o,a')+1}.
-\]
-It is reused at every stage. For each seed, true candidate values are computed
-by backward dynamic programming from simulator primitives, used only for
-evaluation. If $r_i$ is candidate-relative regret, the table reports
-$\bar r\pm t_{.975,19}s_r/\sqrt{20}$ with sample standard deviation $s_r$.
-Paired comparisons apply this expression to the within-seed regret differences.
+\begin{proposition}[Pairwise uncertainty]
+With the other blocks frozen, write each policy's affine value as
+$V_i(b)=c_i+g_i^\top b$ and $V_j(b)=c_j+g_j^\top b$.
+On the same region,
+\begin{equation}
+ \begin{aligned}
+ \inf_{b\in C_\xi}\bigl(V_i(b)-V_j(b)\bigr)
+ &=c_i-c_j+(g_i-g_j)^\top\hat b\\
+ &\quad-\sqrt\xi\|g_i-g_j\|_{H^{-1}}.
+ \end{aligned}
+ \label{eq:pairwise}
+\end{equation}
+Thus positivity of the right-hand side certifies this blockwise ordering.
+\end{proposition}
+\begin{proof}
+Apply the ellipsoid support formula to $g_i-g_j$ and retain the constant
+$c_i-c_j$. It vanishes only when those offsets are equal.
+\end{proof}
 
-\paragraph{Computational record.}
-The logged-data clone experiment uses Python 3.12.14, NumPy 2.5.3 and SciPy 1.18.1.
-The reproduction files are:
-\begin{flushleft}\small
-Driver: \path{Extension/poc/run_learned_bc.py}\\
-Results: \path{Extension/experiments/results_learned_bc.json}
-\end{flushleft}
-The grid is $N\in\{2000,8000,32000,128000\}$ and seeds $0,\ldots,19$.
-Stored records contain policy probabilities, scores, selections, exact values,
-regrets and restart gaps. The separate numeric check
-\texttt{verify\_workshop\_numbers.py} recomputes regrets and uncertainty
-summaries from these records and compares them to the manuscript.
-These checks verify internal consistency; they do not substitute for independent
-replication or establish coverage of the heuristic confidence regions.
-A fresh extraction of the reproduction archive regenerated all 80 fitted
-cases and matched the supplied raw scores, selections, regrets and statistical
-summaries at relative/absolute tolerance $10^{-8}$.
-The transfer and reward-stress drivers are:
-\begin{flushleft}\small
-\path{Extension/poc/run_external_validity.py}\\
-\path{Extension/poc/run_reward_reversal.py}
-\end{flushleft}
-Both retain every score,
-selection, regret and environment-level summary. The fixed designs use
-100 and 25 new fits, respectively; environment-level intervals use
-$t_{.975,4}$ on the five environment means, not the trajectory count.
-Additional drivers reproduce the optimizer diagnostic and the IST experiment:
-\begin{flushleft}\small
-\path{Extension/poc/run_optimizer_budget.py}\\
-\path{Extension/poc/run_ist_policy_selection.py}
-\end{flushleft}
-The IST downloader verifies the corrected source checksum. Patient-level data are not
-included in the companion; download them from the cited original repository.
+Large marginal widths do not establish ranking impossibility. For example,
+let $b=(2,u)$, $|u|\le10$, $g_i=(1,1)$ and $g_j=(0,1)$.
+Both marginal intervals have half-width 10, exceeding the value difference 2,
+yet $V_i-V_j=2$ throughout the region. The common unidentified component
+cancels. An impossibility of ranking would require observationally
+indistinguishable admissible models with different policy orderings, a stronger condition than a wide interval for either policy. The coupled multiblock comparison is generally
+multilinear and is not certified by Eq.~\eqref{eq:pairwise} alone.
+\paragraph{Moment-consistent relaxation.}
+For a consistent exact moment equation $Lb=y$ (so $y\in\operatorname{range}L$),
+write $b_0=L^\dagger y$ and assume
+$\|b\|\le M$, with $M\ge\|b_0\|$. The half-width of $g^\top b$ over this
+relaxed set is
+\begin{equation}
+ \|P_{\ker L}g\|\sqrt{M^2-\|b_0\|^2}.
+\end{equation}
+If $b_\star$ solves those same exact moments, choosing $M=\|b_\star\|$
+gives $\|P_{\ker L}g\|\|P_{\ker L}b_\star\|$. This choice of $M$ is
+necessary for that equality when $\|P_{\ker L}g\|>0$. When it is zero,
+both expressions vanish for every admissible $M$. The half-width need not
+equal the identified interval over valid POMDP primitives. In particular, the
+true bridge norm and latent model are not available to a practitioner before
+fitting.
+
+\paragraph{Rate interpretation.}
+With $\lambda=\lambda_0 N_2^{-\kappa}$ and
+$\xi=cN_2^{\tau-1}/m$, the null contribution to the width is exactly
+\begin{equation}
+ W_{\mathrm{null}}=\sqrt{c/(m\lambda_0)}
+ N_2^{(\tau+\kappa-1)/2}\|\Pn g\|.
+\end{equation}
+Growth follows only if the null-gradient norm does not decay fast enough. An exponent alone does not determine regret. Bounded classes also prevent
+unbounded value excursions. We use $(\tau,\kappa)=(0,1.5)$ as a diagnostic
+schedule outside the parameter range of the published guarantee.
+
+\section{Code and data}
+The \href{https://github.com/soheilsayahvarg/model-based-rl-confounded-pomdps}{project repository}
+and accompanying archive provide experiment drivers, saved results and
+verification scripts. The archive README describes the reference environment,
+table checks and commands to recreate Figure~\ref{fig:gains}. The IST
+downloader verifies the corrected public data by checksum. The archive
+includes aggregate trial results and omits patient records.
+
 Contains information from the International Stroke Trial database (version 2),
-made available under the Open Data Commons Attribution License (ODC-By 1.0),
-\url{https://opendatacommons.org/licenses/by/1-0/}. This data licence is separate
-from the MIT code licence. The stored experiment record contains aggregate
-counts, scores and six-by-two policies, not patient records.
-
-\paragraph{Additional diagnostics.}
-The archive includes the fixed-policy schedule, horizon and stage-ablation
-outputs and the logging-sweep summary. The former retain ordered policy
-selections and exact candidate values; the latter retains aggregate
-statistics. The archive README gives rerun commands. The v2 table checker
-reconstructs the paired scoring contrasts from per-fit records, recomputes
-the tabular regrets from the stored selections, and checks the logging
-table against its aggregate output.
-
-\paragraph{Artifact availability.}
-The named release includes the reproduction code, raw JSON records,
-reference-version constraints and MIT code license as ancillary material
-prepared for distribution with this preprint. Relative file paths are
-preserved. Download and extract the ancillary files together, then run the
-README commands.
-The historical oracle diagnostic is distinguished from the fully rerun
-logged-data experiment. The project repository is
-\href{https://github.com/soheilsayahvarg/model-based-rl-confounded-pomdps}{available on GitHub}.
+made available under the
+\href{https://opendatacommons.org/licenses/by/1-0/}{Open Data Commons
+Attribution License (ODC-By 1.0)}. The code uses the MIT licence.
 \end{document}
